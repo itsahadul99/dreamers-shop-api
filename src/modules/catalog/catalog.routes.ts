@@ -137,6 +137,75 @@ function serializeProduct(
 }
 
 /**
+ * GET /api/v1/catalog/rack
+ * Lean endpoint returning ONLY Admin-curated products flagged `showOnRack: true`.
+ * Avoids fetching full catalog/reviews/blurb payload for the boutique rack showcase.
+ */
+catalogRouter.get(
+  "/rack",
+  asyncHandler(async (_req, res) => {
+    const products = await prisma.product.findMany({
+      where: { isActive: true, showOnRack: true },
+      orderBy: [{ createdAt: "desc" }, { indexCode: "asc" }],
+      take: 10,
+      select: {
+        id: true,
+        name: true,
+        priceCents: true,
+        gsm: true,
+        tint: true,
+        categorySingular: true,
+        variants: {
+          orderBy: { sortOrder: "asc" },
+          take: 1,
+          select: {
+            id: true,
+            name: true,
+            swatch: true,
+            image: true,
+            skus: {
+              select: {
+                size: true,
+                stock: true,
+                reservedStock: true,
+              },
+            },
+          },
+        },
+      },
+    });
+
+    res.status(200).json({
+      success: true,
+      data: {
+        items: products
+          .filter((p) => p.variants.length > 0)
+          .map((p) => {
+            const v = p.variants[0];
+            const availableSizes = v.skus
+              .filter((s) => s.stock - s.reservedStock > 0)
+              .map((s) => formatSizeOut(s.size));
+            return {
+              id: p.id,
+              name: p.name,
+              categorySingular: p.categorySingular,
+              price: centsToDollars(p.priceCents),
+              gsm: p.gsm,
+              tint: p.tint,
+              variantId: v.id,
+              variantName: v.name,
+              swatch: v.swatch,
+              image: v.image,
+              inStock: availableSizes.length > 0,
+              firstAvailableSize: availableSizes[0] ?? null,
+            };
+          }),
+      },
+    });
+  })
+);
+
+/**
  * GET /api/v1/catalog/products
  */
 catalogRouter.get(

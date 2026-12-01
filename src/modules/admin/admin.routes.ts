@@ -146,6 +146,7 @@ const updateProductBody = z
     tag: z.string().trim().max(80).optional().nullable(),
     blurb: z.string().trim().min(10).max(800).optional(),
     status: z.nativeEnum(ProductStatus).optional(),
+    showOnRack: z.boolean().optional(),
   })
   .strict()
   .refine((d) => Object.keys(d).length > 0, {
@@ -714,6 +715,7 @@ adminRouter.get(
           blurb: p.blurb,
           status: p.status,
           isActive: p.isActive,
+          showOnRack: p.showOnRack,
           variants: p.variants.map((v) => ({
             id: v.id,
             name: v.name,
