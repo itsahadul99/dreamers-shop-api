@@ -142,9 +142,12 @@ export const authService = {
       type: argon2.argon2id,
     });
 
-    // First 100 Dreamers Club members receive Founding Dreamer status + $25 welcome credit
-    const userCount = await prisma.user.count();
-    const isFounding = userCount < 100;
+    // Read admin-configurable signup bonus (0 by default — no hardcoded promo)
+    const settings = await prisma.storeSettings.findUnique({
+      where: { id: "default" },
+      select: { signupBonusCents: true },
+    });
+    const signupBonusCents = settings?.signupBonusCents ?? 0;
 
     const user = await prisma.user.create({
       data: {
@@ -154,10 +157,8 @@ export const authService = {
         handle,
         phone: input.phone ?? "",
         defaultSize: input.defaultSize ?? Size.M,
-        tier: isFounding
-          ? MemberTier.FOUNDING_DREAMER
-          : MemberTier.LUCID_MEMBER,
-        storeCreditCents: isFounding ? 2500 : 0,
+        tier: MemberTier.LUCID_MEMBER,
+        storeCreditCents: signupBonusCents,
       },
     });
 

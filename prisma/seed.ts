@@ -463,8 +463,26 @@ async function main() {
       handle: "@dreamers.admin",
       role: Role.ADMIN,
       tier: MemberTier.FOUNDING_DREAMER,
-      storeCreditCents: 2500,
+      storeCreditCents: 0,
       emailVerified: true,
+    },
+  });
+
+  // 6. Seed Default Store Settings (currency & shipping configurable by Super Admin)
+  await prisma.storeSettings.upsert({
+    where: { id: "default" },
+    update: {},
+    create: {
+      id: "default",
+      storeName: "Dreamers Shop",
+      currencyCode: "USD",
+      currencySymbol: "$",
+      currencyLocale: "en-US",
+      exchangeRate: 1.0,
+      freeShippingThresholdCents: 15000,
+      standardShippingCents: 1200,
+      expressShippingCents: 2400,
+      signupBonusCents: 0,
     },
   });
 

@@ -8,6 +8,7 @@ import { AppError } from "../../utils/appError.js";
 import { asyncHandler } from "../../utils/asyncHandler.js";
 import { centsToDollars } from "../../utils/money.js";
 import { serializeOrder } from "../checkout/checkout.service.js";
+import { getOrCreateStoreSettings } from "../settings/settings.routes.js";
 
 export const adminRouter = Router();
 
@@ -56,6 +57,23 @@ const updateTicketBody = z
     adminReply: z.string().trim().max(2000).optional(),
   })
   .strict();
+
+const updateSettingsBody = z
+  .object({
+    storeName: z.string().trim().min(2).max(80).optional(),
+    currencyCode: z.string().trim().min(3).max(5).toUpperCase().optional(),
+    currencySymbol: z.string().trim().min(1).max(6).optional(),
+    currencyLocale: z.string().trim().min(2).max(16).optional(),
+    exchangeRate: z.number().positive().max(100000).optional(),
+    freeShippingThresholdCents: z.number().int().min(0).optional(),
+    standardShippingCents: z.number().int().min(0).optional(),
+    expressShippingCents: z.number().int().min(0).optional(),
+    signupBonusCents: z.number().int().min(0).optional(),
+  })
+  .strict()
+  .refine((d) => Object.keys(d).length > 0, {
+    message: "Provide at least one setting field to update",
+  });
 
 /**
  * GET /api/v1/admin/overview
@@ -259,6 +277,28 @@ adminRouter.patch(
     res.status(200).json({
       success: true,
       data: { ticket },
+    });
+  })
+);
+
+/**
+ * PATCH /api/v1/admin/settings
+ * Super Admin can switch store currency (USD, BDT, EUR, GBP...), exchange rate,
+ * shipping thresholds, and optional signup bonus anytime.
+ */
+adminRouter.patch(
+  "/settings",
+  validate({ body: updateSettingsBody }),
+  asyncHandler(async (req, res) => {
+    await getOrCreateStoreSettings();
+    const updated = await prisma.storeSettings.update({
+      where: { id: "default" },
+      data: req.body,
+    });
+
+    res.status(200).json({
+      success: true,
+      data: { settings: updated },
     });
   })
 );

@@ -422,3 +422,17 @@ model DropWaitlist {
   dropName  String   @default("Capsule 05")
   createdAt DateTime @default(now())
 }
+
+model StoreSettings {
+  id                         String   @id @default("default")
+  storeName                  String   @default("Dreamers Shop")
+  currencyCode               String   @default("USD") // e.g. USD, BDT, EUR, GBP
+  currencySymbol             String   @default("$")   // e.g. $, ৳, €, £
+  currencyLocale             String   @default("en-US")
+  exchangeRate               Float    @default(1.0)   // multiplier from base catalog units
+  freeShippingThresholdCents Int      @default(15000)
+  standardShippingCents      Int      @default(1200)
+  expressShippingCents       Int      @default(2400)
+  signupBonusCents           Int      @default(0)     // 0 by default; admin-configurable
+  updatedAt                  DateTime @updatedAt
+}
