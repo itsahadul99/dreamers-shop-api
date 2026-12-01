@@ -23,6 +23,7 @@ import { ordersRouter } from "./modules/orders/orders.routes.js";
 import { supportRouter } from "./modules/support/support.routes.js";
 import { webhooksRouter } from "./modules/webhooks/webhooks.routes.js";
 import { adminRouter } from "./modules/admin/admin.routes.js";
+import { settingsRouter } from "./modules/settings/settings.routes.js";
 
 export function createApp() {
   const app = express();
@@ -113,6 +114,7 @@ export function createApp() {
   v1.use("/support", supportRouter);
   v1.use("/webhooks", webhooksRouter);
   v1.use("/admin", adminRouter);
+  v1.use("/settings", settingsRouter);
   app.use("/api/v1", v1);
 
   app.use(notFoundHandler);
