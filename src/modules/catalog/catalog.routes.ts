@@ -187,12 +187,12 @@ catalogRouter.get(
 
     const orderBy =
       sort === "price_asc"
-        ? { priceCents: "asc" as const }
+        ? [{ priceCents: "asc" as const }]
         : sort === "price_desc"
-        ? { priceCents: "desc" as const }
+        ? [{ priceCents: "desc" as const }]
         : sort === "gsm_desc"
-        ? { gsm: "desc" as const }
-        : { indexCode: "asc" as const };
+        ? [{ gsm: "desc" as const }]
+        : [{ createdAt: "desc" as const }, { indexCode: "asc" as const }];
 
     const products = await prisma.product.findMany({
       where,
