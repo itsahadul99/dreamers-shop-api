@@ -683,7 +683,7 @@ adminRouter.get(
       prisma.product.count({ where }),
       prisma.product.findMany({
         where,
-        orderBy: [{ indexCode: "asc" }, { createdAt: "desc" }],
+        orderBy: [{ createdAt: "desc" }, { indexCode: "asc" }],
         skip,
         take: limit,
         include: {
