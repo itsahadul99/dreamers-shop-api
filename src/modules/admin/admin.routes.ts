@@ -27,6 +27,33 @@ adminRouter.use(requireAuth, requireRole(Role.ADMIN));
 
 const ALL_SIZES: Size[] = [Size.S, Size.M, Size.L, Size.XL, Size.XXL];
 
+function parsePagination(
+  query: Record<string, unknown>,
+  defaultLimit = 10,
+  maxLimit = 50
+) {
+  const rawPage = Number(query.page);
+  const rawLimit = Number(query.limit);
+  const page = Number.isFinite(rawPage) && rawPage >= 1 ? Math.floor(rawPage) : 1;
+  const limit =
+    Number.isFinite(rawLimit) && rawLimit >= 1
+      ? Math.min(maxLimit, Math.floor(rawLimit))
+      : defaultLimit;
+  return { page, limit, skip: (page - 1) * limit };
+}
+
+function buildPaginationMeta(total: number, page: number, limit: number) {
+  const totalPages = Math.max(1, Math.ceil(total / limit));
+  return {
+    page,
+    limit,
+    total,
+    totalPages,
+    hasPrev: page > 1,
+    hasNext: page < totalPages,
+  };
+}
+
 const CATEGORY_SINGULAR: Record<Category, string> = {
   [Category.HOODIES]: "Hoodie",
   [Category.CREWNECKS]: "Crewneck",
@@ -269,10 +296,12 @@ adminRouter.get(
 
 /**
  * GET /api/v1/admin/orders
+ * Server-side pagination, status filter, and search.
  */
 adminRouter.get(
   "/orders",
   asyncHandler(async (req, res) => {
+    const { page, limit, skip } = parsePagination(req.query, 10, 50);
     const status =
       typeof req.query.status === "string" && req.query.status !== "ALL"
         ? (req.query.status as OrderStatus)
@@ -293,15 +322,19 @@ adminRouter.get(
       ];
     }
 
-    const orders = await prisma.order.findMany({
-      where,
-      orderBy: { createdAt: "desc" },
-      take: 100,
-      include: {
-        items: true,
-        events: { orderBy: { createdAt: "desc" } },
-      },
-    });
+    const [total, orders] = await Promise.all([
+      prisma.order.count({ where }),
+      prisma.order.findMany({
+        where,
+        orderBy: { createdAt: "desc" },
+        skip,
+        take: limit,
+        include: {
+          items: true,
+          events: { orderBy: { createdAt: "desc" } },
+        },
+      }),
+    ]);
 
     res.status(200).json({
       success: true,
@@ -318,6 +351,7 @@ adminRouter.get(
             createdAt: e.createdAt.toISOString(),
           })),
         })),
+        pagination: buildPaginationMeta(total, page, limit),
       },
     });
   })
@@ -599,20 +633,67 @@ adminRouter.post(
 
 /**
  * GET /api/v1/admin/products
- * Returns all products (ACTIVE, DRAFT, ARCHIVED) with full variant + per-size SKU matrix.
+ * Server-side pagination, status filter, low/sold-out stock filter, and search.
  */
 adminRouter.get(
   "/products",
-  asyncHandler(async (_req, res) => {
-    const products = await prisma.product.findMany({
-      orderBy: [{ indexCode: "asc" }, { createdAt: "desc" }],
-      include: {
-        variants: {
-          orderBy: { sortOrder: "asc" },
-          include: { skus: true },
+  asyncHandler(async (req, res) => {
+    const { page, limit, skip } = parsePagination(req.query, 8, 50);
+    const status =
+      typeof req.query.status === "string" && req.query.status !== "ALL"
+        ? (req.query.status as ProductStatus)
+        : undefined;
+    const stockFilter =
+      typeof req.query.stock === "string"
+        ? req.query.stock.toUpperCase()
+        : undefined;
+    const search =
+      typeof req.query.search === "string" ? req.query.search.trim() : "";
+
+    const where: Record<string, unknown> = {};
+    if (status && Object.values(ProductStatus).includes(status)) {
+      where.status = status;
+    }
+    if (stockFilter === "LOW") {
+      where.variants = {
+        some: {
+          skus: {
+            some: { stock: { lte: 3 } },
+          },
         },
-      },
-    });
+      };
+    } else if (stockFilter === "OUT") {
+      where.variants = {
+        some: {
+          skus: {
+            some: { stock: { lte: 0 } },
+          },
+        },
+      };
+    }
+    if (search) {
+      where.OR = [
+        { name: { contains: search, mode: "insensitive" } },
+        { id: { contains: search, mode: "insensitive" } },
+        { tag: { contains: search, mode: "insensitive" } },
+      ];
+    }
+
+    const [total, products] = await Promise.all([
+      prisma.product.count({ where }),
+      prisma.product.findMany({
+        where,
+        orderBy: [{ indexCode: "asc" }, { createdAt: "desc" }],
+        skip,
+        take: limit,
+        include: {
+          variants: {
+            orderBy: { sortOrder: "asc" },
+            include: { skus: true },
+          },
+        },
+      }),
+    ]);
 
     res.status(200).json({
       success: true,
@@ -648,6 +729,7 @@ adminRouter.get(
             })),
           })),
         })),
+        pagination: buildPaginationMeta(total, page, limit),
       },
     });
   })
@@ -914,16 +996,40 @@ adminRouter.patch(
 
 /**
  * GET /api/v1/admin/promos
+ * Server-side pagination & search.
  */
 adminRouter.get(
   "/promos",
-  asyncHandler(async (_req, res) => {
-    const promos = await prisma.promoCode.findMany({
-      orderBy: { createdAt: "desc" },
-    });
+  asyncHandler(async (req, res) => {
+    const { page, limit, skip } = parsePagination(req.query, 10, 50);
+    const search =
+      typeof req.query.search === "string" ? req.query.search.trim() : "";
+
+    const where = search
+      ? {
+          OR: [
+            { code: { contains: search, mode: "insensitive" as const } },
+            { description: { contains: search, mode: "insensitive" as const } },
+          ],
+        }
+      : {};
+
+    const [total, promos] = await Promise.all([
+      prisma.promoCode.count({ where }),
+      prisma.promoCode.findMany({
+        where,
+        orderBy: { createdAt: "desc" },
+        skip,
+        take: limit,
+      }),
+    ]);
+
     res.status(200).json({
       success: true,
-      data: { promos },
+      data: {
+        promos,
+        pagination: buildPaginationMeta(total, page, limit),
+      },
     });
   })
 );
@@ -976,22 +1082,42 @@ adminRouter.patch(
 
 /**
  * GET /api/v1/admin/customers
+ * Server-side pagination & search.
  */
 adminRouter.get(
   "/customers",
-  asyncHandler(async (_req, res) => {
-    const users = await prisma.user.findMany({
-      orderBy: { createdAt: "desc" },
-      take: 100,
-      include: {
-        orders: {
-          where: {
-            status: { notIn: [OrderStatus.CANCELLED, OrderStatus.REFUNDED] },
+  asyncHandler(async (req, res) => {
+    const { page, limit, skip } = parsePagination(req.query, 10, 50);
+    const search =
+      typeof req.query.search === "string" ? req.query.search.trim() : "";
+
+    const where = search
+      ? {
+          OR: [
+            { name: { contains: search, mode: "insensitive" as const } },
+            { email: { contains: search, mode: "insensitive" as const } },
+            { handle: { contains: search, mode: "insensitive" as const } },
+          ],
+        }
+      : {};
+
+    const [total, users] = await Promise.all([
+      prisma.user.count({ where }),
+      prisma.user.findMany({
+        where,
+        orderBy: { createdAt: "desc" },
+        skip,
+        take: limit,
+        include: {
+          orders: {
+            where: {
+              status: { notIn: [OrderStatus.CANCELLED, OrderStatus.REFUNDED] },
+            },
+            select: { totalCents: true },
           },
-          select: { totalCents: true },
         },
-      },
-    });
+      }),
+    ]);
 
     res.status(200).json({
       success: true,
@@ -1012,6 +1138,7 @@ adminRouter.get(
             createdAt: u.createdAt.toISOString(),
           };
         }),
+        pagination: buildPaginationMeta(total, page, limit),
       },
     });
   })
@@ -1062,18 +1189,48 @@ adminRouter.patch(
 
 /**
  * GET /api/v1/admin/tickets
+ * Server-side pagination, status filter, & search.
  */
 adminRouter.get(
   "/tickets",
-  asyncHandler(async (_req, res) => {
-    const tickets = await prisma.supportTicket.findMany({
-      orderBy: { createdAt: "desc" },
-      take: 100,
-    });
+  asyncHandler(async (req, res) => {
+    const { page, limit, skip } = parsePagination(req.query, 10, 50);
+    const status =
+      typeof req.query.status === "string" && req.query.status !== "ALL"
+        ? (req.query.status as TicketStatus)
+        : undefined;
+    const search =
+      typeof req.query.search === "string" ? req.query.search.trim() : "";
+
+    const where: Record<string, unknown> = {};
+    if (status && Object.values(TicketStatus).includes(status)) {
+      where.status = status;
+    }
+    if (search) {
+      where.OR = [
+        { ticketNumber: { contains: search, mode: "insensitive" } },
+        { name: { contains: search, mode: "insensitive" } },
+        { email: { contains: search, mode: "insensitive" } },
+        { topic: { contains: search, mode: "insensitive" } },
+      ];
+    }
+
+    const [total, tickets] = await Promise.all([
+      prisma.supportTicket.count({ where }),
+      prisma.supportTicket.findMany({
+        where,
+        orderBy: { createdAt: "desc" },
+        skip,
+        take: limit,
+      }),
+    ]);
 
     res.status(200).json({
       success: true,
-      data: { tickets },
+      data: {
+        tickets,
+        pagination: buildPaginationMeta(total, page, limit),
+      },
     });
   })
 );
@@ -1104,18 +1261,35 @@ adminRouter.patch(
 
 /**
  * GET /api/v1/admin/waitlist
+ * Server-side pagination & email search.
  */
 adminRouter.get(
   "/waitlist",
-  asyncHandler(async (_req, res) => {
-    const entries = await prisma.dropWaitlist.findMany({
-      orderBy: { createdAt: "desc" },
-      take: 500,
-    });
+  asyncHandler(async (req, res) => {
+    const { page, limit, skip } = parsePagination(req.query, 15, 50);
+    const search =
+      typeof req.query.search === "string" ? req.query.search.trim() : "";
+
+    const where = search
+      ? { email: { contains: search, mode: "insensitive" as const } }
+      : {};
+
+    const [total, entries] = await Promise.all([
+      prisma.dropWaitlist.count({ where }),
+      prisma.dropWaitlist.findMany({
+        where,
+        orderBy: { createdAt: "desc" },
+        skip,
+        take: limit,
+      }),
+    ]);
 
     res.status(200).json({
       success: true,
-      data: { entries },
+      data: {
+        entries,
+        pagination: buildPaginationMeta(total, page, limit),
+      },
     });
   })
 );
