@@ -3,7 +3,7 @@ import cors from "cors";
 import helmet from "helmet";
 import compression from "compression";
 import cookieParser from "cookie-parser";
-import pinoHttp from "pino-http";
+import { pinoHttp } from "pino-http";
 import { corsOptions } from "./config/cors.js";
 import { env } from "./config/env.js";
 import { logger } from "./config/logger.js";
@@ -12,17 +12,24 @@ import { globalLimiter } from "./middleware/rateLimit.js";
 import { notFoundHandler } from "./middleware/notFound.js";
 import { errorHandler } from "./middleware/errorHandler.js";
 import { healthRouter } from "./modules/health/health.routes.js";
+import { authRouter } from "./modules/auth/auth.routes.js";
+import { accountRouter } from "./modules/account/account.routes.js";
+import { wishlistRouter } from "./modules/wishlist/wishlist.routes.js";
+import { catalogRouter } from "./modules/catalog/catalog.routes.js";
+import { cartRouter } from "./modules/cart/cart.routes.js";
+import { promosRouter } from "./modules/promos/promos.routes.js";
+import { checkoutRouter } from "./modules/checkout/checkout.routes.js";
+import { ordersRouter } from "./modules/orders/orders.routes.js";
+import { supportRouter } from "./modules/support/support.routes.js";
+import { webhooksRouter } from "./modules/webhooks/webhooks.routes.js";
+import { adminRouter } from "./modules/admin/admin.routes.js";
 
 export function createApp() {
   const app = express();
 
-  // Trust reverse proxy headers (Render / Railway / Fly / Cloudflare) for accurate rate-limit IPs & Secure cookies
   app.set("trust proxy", 1);
-
-  // Request correlation ID
   app.use(requestIdMiddleware);
 
-  // Structured HTTP request logs (disabled during unit/integration tests)
   if (!env.isTest) {
     app.use(
       pinoHttp({
@@ -34,24 +41,20 @@ export function createApp() {
     );
   }
 
-  // Security headers
   app.use(
     helmet({
       crossOriginResourcePolicy: { policy: "cross-origin" },
     })
   );
 
-  // CORS (allows all localhost ports + dreamersshop.vercel.app + CORS_ORIGINS)
+  // Accepts ALL localhost origins + dreamersshop.vercel.app + CORS_ORIGINS
   app.use(cors(corsOptions));
   app.options("*", cors(corsOptions));
 
-  // Compression
   app.use(compression());
-
-  // Signed & regular cookies (HTTP-only refresh tokens & guest cart sessions)
   app.use(cookieParser(env.COOKIE_SECRET));
 
-  // Preserve raw body for webhook signature verification (Phase 5 Stripe webhooks)
+  // Preserve rawBody for Stripe HMAC webhook signature verification
   app.use(
     express.json({
       limit: "256kb",
@@ -64,13 +67,12 @@ export function createApp() {
   );
   app.use(express.urlencoded({ extended: true, limit: "64kb" }));
 
-  // Health & readiness probes (mounted before global rate limiter)
+  // Liveness & readiness probes
   app.use(healthRouter);
 
-  // Global API rate limiter
+  // Global API rate limit
   app.use("/api", globalLimiter);
 
-  // Root metadata banner
   app.get("/", (_req, res) => {
     res.status(200).json({
       success: true,
@@ -78,17 +80,41 @@ export function createApp() {
         name: "Dreamers Shop API",
         version: "v1",
         frontend: "https://dreamersshop.vercel.app",
-        docs: "/api/v1/health",
+        endpoints: {
+          health: "/health",
+          ready: "/ready",
+          auth: "/api/v1/auth",
+          account: "/api/v1/account",
+          wishlist: "/api/v1/wishlist",
+          catalog: "/api/v1/catalog",
+          cart: "/api/v1/cart",
+          promos: "/api/v1/promos",
+          checkout: "/api/v1/checkout",
+          orders: "/api/v1/orders",
+          support: "/api/v1/support",
+          webhooks: "/api/v1/webhooks",
+          admin: "/api/v1/admin",
+        },
       },
     });
   });
 
-  // API v1 Router (modules mounted phase-by-phase)
+  // API v1 Modules
   const v1 = express.Router();
   v1.use(healthRouter);
+  v1.use("/auth", authRouter);
+  v1.use("/account", accountRouter);
+  v1.use("/wishlist", wishlistRouter);
+  v1.use("/catalog", catalogRouter);
+  v1.use("/cart", cartRouter);
+  v1.use("/promos", promosRouter);
+  v1.use("/checkout", checkoutRouter);
+  v1.use("/orders", ordersRouter);
+  v1.use("/support", supportRouter);
+  v1.use("/webhooks", webhooksRouter);
+  v1.use("/admin", adminRouter);
   app.use("/api/v1", v1);
 
-  // 404 & Centralized Error Handler
   app.use(notFoundHandler);
   app.use(errorHandler);
 
