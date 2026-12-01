@@ -32,6 +32,12 @@ const listProductsQuery = z.object({
     .enum(["index", "price_asc", "price_desc", "gsm_desc"])
     .optional()
     .default("index"),
+  minPrice: z.coerce.number().min(0).optional(),
+  maxPrice: z.coerce.number().min(0).optional(),
+  inStockOnly: z
+    .enum(["true", "false"])
+    .optional()
+    .transform((v) => v === "true"),
 });
 
 const productIdParam = z.object({
@@ -137,9 +143,8 @@ catalogRouter.get(
   "/products",
   validate({ query: listProductsQuery }),
   asyncHandler(async (req, res) => {
-    const { category, search, sort } = req.query as unknown as z.infer<
-      typeof listProductsQuery
-    >;
+    const { category, search, sort, minPrice, maxPrice, inStockOnly } =
+      req.query as unknown as z.infer<typeof listProductsQuery>;
 
     const where: Record<string, unknown> = { isActive: true };
 
@@ -153,6 +158,23 @@ catalogRouter.get(
         );
       }
       where.category = mapped;
+    }
+
+    if (minPrice !== undefined || maxPrice !== undefined) {
+      where.priceCents = {
+        ...(minPrice !== undefined ? { gte: Math.round(minPrice * 100) } : {}),
+        ...(maxPrice !== undefined ? { lte: Math.round(maxPrice * 100) } : {}),
+      };
+    }
+
+    if (inStockOnly) {
+      where.variants = {
+        some: {
+          skus: {
+            some: { stock: { gt: 0 } },
+          },
+        },
+      };
     }
 
     if (search) {
