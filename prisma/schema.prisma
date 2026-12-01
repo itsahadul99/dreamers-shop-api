@@ -181,6 +181,7 @@ model Product {
   blurb            String
   status           ProductStatus    @default(ACTIVE)
   isActive         Boolean          @default(true)
+  showOnRack       Boolean          @default(false)
   createdAt        DateTime         @default(now())
   updatedAt        DateTime         @updatedAt
 

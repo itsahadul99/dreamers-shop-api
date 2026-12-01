@@ -344,7 +344,8 @@ async function main() {
   console.log("🌱 Seeding Dreamers Shop Capsule 04 database...");
 
   // 1. Seed Products, Variants, and Per-Size SKUs
-  for (const prod of SEED_PRODUCTS) {
+  for (let pIdx = 0; pIdx < SEED_PRODUCTS.length; pIdx++) {
+    const prod = SEED_PRODUCTS[pIdx];
     await prisma.product.upsert({
       where: { id: prod.id },
       update: {
@@ -372,6 +373,7 @@ async function main() {
         tint: prod.tint,
         tag: prod.tag,
         blurb: prod.blurb,
+        showOnRack: pIdx < 5,
       },
     });
 
