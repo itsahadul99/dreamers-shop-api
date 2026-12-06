@@ -1,13 +1,14 @@
-import { PromoType, type Prisma, type PromoCode } from "@prisma/client";
+import { PromoType, type Prisma } from "@prisma/client";
 import { prisma } from "../../config/prisma.js";
 import { AppError } from "../../utils/appError.js";
 import { applyPercentDiscount, centsToDollars } from "../../utils/money.js";
+import type {
+  PromoEvaluationResult,
+  ValidatePromoInput,
+  ValidatePromoResponseDto,
+} from "./promos.types.js";
 
-export interface PromoEvaluationResult {
-  promo: PromoCode;
-  discountCents: number;
-  freeShipping: boolean;
-}
+export type { PromoEvaluationResult };
 
 export async function evaluatePromoCode(
   tx: Prisma.TransactionClient | typeof prisma,
@@ -84,3 +85,30 @@ export async function evaluatePromoCode(
 
   return { promo, discountCents, freeShipping };
 }
+
+export const promosService = {
+  async validatePromo(
+    input: ValidatePromoInput,
+    identity: { userId?: string; email?: string }
+  ): Promise<ValidatePromoResponseDto> {
+    const result = await evaluatePromoCode(
+      prisma,
+      input.code,
+      input.subtotalCents,
+      {
+        userId: identity.userId,
+        email: input.email ?? identity.email,
+      }
+    );
+
+    return {
+      code: result.promo.code,
+      description: result.promo.description,
+      type: result.promo.type,
+      value: result.promo.value,
+      discountCents: result.discountCents,
+      discount: centsToDollars(result.discountCents),
+      freeShipping: result.freeShipping,
+    };
+  },
+};

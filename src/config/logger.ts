@@ -13,6 +13,7 @@ export const logger = pino({
       "*.passwordHash",
       "*.token",
       "*.refreshToken",
+      "*.apiKey",
       "*.cardNumber",
       "*.cvc",
     ],

@@ -43,6 +43,24 @@ const envSchema = z
     STRIPE_SECRET_KEY: z.string().optional().default(""),
     STRIPE_WEBHOOK_SECRET: z.string().optional().default(""),
 
+    FRONTEND_URL: z
+      .string()
+      .optional()
+      .default("https://dreamersshop.vercel.app"),
+
+    NYLAS_API_KEY: z.string().optional().default(""),
+    NYLAS_API_URI: z
+      .string()
+      .optional()
+      .transform((val) =>
+        val && val.trim().length > 0 ? val.trim() : "https://api.us.nylas.com"
+      ),
+    NYLAS_CLIENT_ID: z.string().optional().default(""),
+    NYLAS_GRANT_ID: z.string().optional().default(""),
+    NYLAS_TRANSACTIONAL_DOMAIN: z.string().optional().default(""),
+    NYLAS_WEBHOOK_SECRET: z.string().optional().default(""),
+    NYLAS_CALLBACK_URI: z.string().optional().default(""),
+
     SMTP_HOST: z.string().optional().default(""),
     SMTP_PORT: z.coerce.number().int().default(587),
     SMTP_USER: z.string().optional().default(""),

@@ -1,18 +1,22 @@
 import { randomBytes } from "node:crypto";
-import { Category, Size } from "@prisma/client";
+import { Category } from "@prisma/client";
 import { env } from "../../config/env.js";
 import { prisma } from "../../config/prisma.js";
 import { AppError } from "../../utils/appError.js";
 import { applyPercentDiscount, centsToDollars } from "../../utils/money.js";
 import { formatSizeOut } from "../auth/auth.service.js";
+import type {
+  AddCartItemInput,
+  BundleDiscountResult,
+  CartIdentity,
+  CartWarningDto,
+  SerializedCartDto,
+} from "./cart.types.js";
+
+export type { CartIdentity };
 
 export const GUEST_CART_COOKIE = "dreamers_cart";
 const GUEST_CART_TTL_MS = 30 * 24 * 60 * 60 * 1000;
-
-export interface CartIdentity {
-  userId?: string;
-  guestToken?: string;
-}
 
 const cartInclude = {
   items: {
@@ -45,7 +49,7 @@ export function calculateFitStudioBundleDiscount(
     unitPriceCents: number;
     qty: number;
   }>
-): { pairsCount: number; bundleDiscountCents: number } {
+): BundleDiscountResult {
   const baseUnitPrices: number[] = [];
   const outerUnitPrices: number[] = [];
 
@@ -107,7 +111,7 @@ export async function findOrCreateCart(identity: CartIdentity) {
 
 export function serializeCart(
   cart: Awaited<ReturnType<typeof findOrCreateCart>> | null
-) {
+): SerializedCartDto {
   if (!cart) {
     return {
       id: null,
@@ -125,11 +129,7 @@ export function serializeCart(
     };
   }
 
-  const warnings: Array<{
-    skuId: string;
-    type: "PRICE_CHANGED" | "INSUFFICIENT_STOCK" | "UNAVAILABLE";
-    message: string;
-  }> = [];
+  const warnings: CartWarningDto[] = [];
 
   const items = cart.items.map((item) => {
     const sku = item.sku;
@@ -232,10 +232,7 @@ export const cartService = {
     return serializeCart(cart);
   },
 
-  async addItem(
-    identity: CartIdentity,
-    input: { productId: string; variantId?: string; size: Size; qty: number }
-  ) {
+  async addItem(identity: CartIdentity, input: AddCartItemInput) {
     const product = await prisma.product.findFirst({
       where: { id: input.productId, isActive: true },
       include: {

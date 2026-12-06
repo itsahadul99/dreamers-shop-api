@@ -12,31 +12,16 @@ import { AppError } from "../../utils/appError.js";
 import { centsToDollars, formatEditionStamp } from "../../utils/money.js";
 import { formatSizeOut } from "../auth/auth.service.js";
 import { calculateFitStudioBundleDiscount } from "../cart/cart.service.js";
+import { emailService } from "../email/email.service.js";
 import { evaluatePromoCode } from "../promos/promos.service.js";
+import type {
+  CheckoutItemInput,
+  CheckoutQuoteInput,
+  PlaceOrderInput,
+  SerializedOrderDto,
+} from "./checkout.types.js";
 
-export interface CheckoutItemInput {
-  productId: string;
-  variantId?: string;
-  size: Size;
-  qty: number;
-}
-
-export interface CheckoutQuoteInput {
-  items?: CheckoutItemInput[];
-  shippingMethod: ShippingMethod;
-  promoCode?: string;
-  applyStoreCredit?: boolean;
-  email?: string;
-}
-
-export interface PlaceOrderInput extends CheckoutQuoteInput {
-  recipientName: string;
-  recipientEmail: string;
-  recipientPhone?: string;
-  shippingAddress: string;
-  paymentMethod: PaymentMethod;
-  cardLast4?: string;
-}
+export type { CheckoutItemInput, CheckoutQuoteInput, PlaceOrderInput, SerializedOrderDto };
 
 function hashPayload(payload: unknown): string {
   return createHash("sha256").update(JSON.stringify(payload)).digest("hex");
@@ -594,6 +579,25 @@ export const checkoutService = {
       return serialized;
     }, { maxWait: 10_000, timeout: 20_000 });
 
-    return { order: createdOrder, idempotentReplay: false };
+    await emailService.sendOrderConfirmationEmail({
+      orderNumber: createdOrder.id,
+      recipientName: createdOrder.recipientName,
+      recipientEmail: createdOrder.recipientEmail,
+      totalDisplay: String(createdOrder.total),
+      trackingCode: createdOrder.trackingCode,
+      shippingAddress: createdOrder.shippingAddress,
+      items: createdOrder.items.map((item) => ({
+        name: item.name,
+        colour: item.colour,
+        size: item.size,
+        qty: item.qty,
+        editionStamp: item.editionStamp,
+      })),
+    });
+
+    return {
+      order: createdOrder,
+      idempotentReplay: false,
+    };
   },
 };
