@@ -103,8 +103,65 @@ describe("Nylas Email Integration & Webhooks", () => {
     expect(callArg.requestBody.to).toEqual([
       { email: "alice@example.com", name: "Alice <Studio>" },
     ]);
+    expect(callArg.requestBody.subject).toContain("Arvyn Shop");
+    expect(callArg.requestBody.subject).not.toContain("Dreamers");
+    expect(callArg.requestBody.body).toContain("Arvyn Shop");
+    expect(callArg.requestBody.body).not.toContain("Dreamers");
     expect(callArg.requestBody.body).toContain("Alice &lt;Studio&gt;");
     expect(callArg.requestBody.body).toContain("token=tok_reset_xyz");
+  });
+
+  it("renders Arvyn Shop branded templates for orders and support replies", async () => {
+    env.NYLAS_API_KEY = "nyk_test_12345";
+    env.NYLAS_GRANT_ID = "grant_test_abc";
+
+    const sendMock = vi.fn().mockResolvedValue({
+      data: { id: "msg_nylas_002" },
+    });
+
+    vi.spyOn(nylasConfig, "getNylasClient").mockReturnValue({
+      messages: { send: sendMock },
+    } as unknown as nylasConfig.NylasClient);
+
+    await emailService.sendOrderConfirmationEmail({
+      orderNumber: "DRM-2026-1001",
+      recipientName: "Ahadul",
+      recipientEmail: "buyer@example.com",
+      totalDisplay: "148.00",
+      trackingCode: "DHL-1234-1001-DRM",
+      shippingAddress: "Banani, Dhaka",
+      items: [
+        {
+          name: "Heavy Crewneck",
+          colour: "Chalk",
+          size: "L",
+          qty: 1,
+          editionStamp: "#014/120",
+        },
+      ],
+    });
+
+    await emailService.sendSupportTicketReplyEmail({
+      ticketNumber: "DRM-SUP-4040",
+      name: "Ahadul",
+      email: "buyer@example.com",
+      topic: "Sizing",
+      status: "IN_PROGRESS",
+      adminReply: "Size L fits relaxed at 520 GSM.",
+    });
+
+    expect(sendMock).toHaveBeenCalledTimes(2);
+    const orderCall = sendMock.mock.calls[0][0].requestBody;
+    expect(orderCall.subject).toBe("Order DRM-2026-1001 Confirmed — Arvyn Shop");
+    expect(orderCall.body).toContain("Arvyn Shop");
+    expect(orderCall.body).toContain("Heavy Crewneck");
+    expect(orderCall.body).toContain("#014/120");
+    expect(orderCall.body).not.toContain("Dreamers");
+
+    const replyCall = sendMock.mock.calls[1][0].requestBody;
+    expect(replyCall.subject).toContain("Arvyn Shop Studio Desk");
+    expect(replyCall.body).toContain("Size L fits relaxed at 520 GSM.");
+    expect(replyCall.body).not.toContain("Dreamers");
   });
 
   it("sends email via Nylas transactionalSend when domain is configured without grantId", async () => {

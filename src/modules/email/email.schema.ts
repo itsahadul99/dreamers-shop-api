@@ -32,13 +32,7 @@ export const sendEmailSchema = z
 export const sendTestEmailSchema = z
   .object({
     to: z.string().trim().email().max(160).toLowerCase(),
-    subject: z
-      .string()
-      .trim()
-      .min(1)
-      .max(200)
-      .optional()
-      .default("Dreamers Shop — Nylas Email Integration Test"),
+    subject: z.string().trim().min(1).max(200).optional(),
     message: z
       .string()
       .trim()

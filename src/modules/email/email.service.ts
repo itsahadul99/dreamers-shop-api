@@ -3,6 +3,15 @@ import { env } from "../../config/env.js";
 import { logger } from "../../config/logger.js";
 import { getNylasClient, parseMailFrom } from "../../config/nylas.js";
 import { AppError } from "../../utils/appError.js";
+import {
+  buildOrderConfirmationTemplate,
+  buildOrderStatusUpdateTemplate,
+  buildPasswordResetTemplate,
+  buildSupportTicketConfirmationTemplate,
+  buildSupportTicketReplyTemplate,
+  buildTestEmailTemplate,
+  buildWaitlistConfirmationTemplate,
+} from "./email.templates.js";
 import type {
   EmailDeliveryMode,
   ListMessagesInput,
@@ -15,42 +24,10 @@ import type {
   SendEmailInput,
   SendEmailResult,
   SupportTicketEmailPayload,
+  SupportTicketReplyEmailPayload,
+  TestEmailPayload,
   WaitlistEmailPayload,
 } from "./email.types.js";
-
-function escapeHtml(value: string): string {
-  return value
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;")
-    .replaceAll("'", "&#39;");
-}
-
-function wrapEmailLayout(title: string, contentHtml: string): string {
-  return `<!DOCTYPE html>
-<html lang="en">
-  <body style="margin:0;padding:24px;background-color:#f5f4f1;font-family:Arial,Helvetica,sans-serif;color:#141414;">
-    <div style="max-width:580px;margin:0 auto;background:#ffffff;border:1px solid #e4e1db;padding:32px;">
-      <div style="font-size:12px;letter-spacing:0.16em;text-transform:uppercase;color:#73706a;margin-bottom:12px;">
-        Dreamers Shop · Capsule Studio
-      </div>
-      <h1 style="font-size:22px;line-height:1.3;margin:0 0 16px 0;color:#141414;">${escapeHtml(
-        title
-      )}</h1>
-      <div style="font-size:14px;line-height:1.6;color:#2c2b28;">
-        ${contentHtml}
-      </div>
-      <hr style="border:none;border-top:1px solid #ebe8e2;margin:28px 0 16px 0;" />
-      <p style="font-size:12px;color:#73706a;margin:0;">
-        Dreamers Shop · <a href="${escapeHtml(
-          env.FRONTEND_URL
-        )}" style="color:#141414;">${escapeHtml(env.FRONTEND_URL)}</a>
-      </p>
-    </div>
-  </body>
-</html>`;
-}
 
 function resolveMode(grantId?: string): EmailDeliveryMode {
   if (!env.NYLAS_API_KEY) return "fallback";
@@ -329,147 +306,79 @@ export const emailService = {
   // Transactional E-Commerce Emails (safe fire-and-log on failure)
   // ---------------------------------------------------------------------------
 
+  async sendTestEmail(payload: TestEmailPayload): Promise<SendEmailResult> {
+    const rendered = buildTestEmailTemplate(payload.message, payload.subject);
+    return this.sendEmail({
+      to: [{ email: payload.to }],
+      subject: rendered.subject,
+      body: rendered.html,
+      strict: false,
+    });
+  },
+
   async sendPasswordResetEmail(
     payload: PasswordResetEmailPayload
   ): Promise<SendEmailResult> {
-    const base = env.FRONTEND_URL.replace(/\/$/, "");
-    const resetUrl = `${base}/reset-password?token=${encodeURIComponent(
-      payload.resetToken
-    )}`;
-    const greeting = payload.recipientName
-      ? `Hi ${escapeHtml(payload.recipientName)},`
-      : "Hi,";
-
-    const body = wrapEmailLayout(
-      "Reset your Dreamers Shop password",
-      `<p>${greeting}</p>
-       <p>We received a request to reset your password. Use the link below within the next 30 minutes:</p>
-       <p style="margin:24px 0;">
-         <a href="${escapeHtml(
-           resetUrl
-         )}" style="display:inline-block;background:#141414;color:#ffffff;padding:12px 22px;text-decoration:none;font-weight:bold;">
-           Reset Password
-         </a>
-       </p>
-       <p style="font-size:12px;color:#73706a;">If you did not request this, you can safely ignore this email.</p>`
-    );
-
+    const rendered = buildPasswordResetTemplate(payload);
     return this.sendEmail({
       to: [{ email: payload.to, name: payload.recipientName }],
-      subject: "Reset your Dreamers Shop password",
-      body,
+      subject: rendered.subject,
+      body: rendered.html,
     });
   },
 
   async sendOrderConfirmationEmail(
     payload: OrderConfirmationEmailPayload
   ): Promise<SendEmailResult> {
-    const itemsRows = payload.items
-      .map(
-        (item) =>
-          `<tr>
-            <td style="padding:8px 0;border-bottom:1px solid #ebe8e2;">
-              <strong>${escapeHtml(item.name)}</strong> (${escapeHtml(
-            item.colour
-          )}, ${escapeHtml(item.size)})<br/>
-              <span style="font-size:12px;color:#73706a;">Edition ${escapeHtml(
-                item.editionStamp
-              )}</span>
-            </td>
-            <td style="padding:8px 0;border-bottom:1px solid #ebe8e2;text-align:right;">x${
-              item.qty
-            }</td>
-          </tr>`
-      )
-      .join("");
-
-    const body = wrapEmailLayout(
-      `Order ${payload.orderNumber} confirmed`,
-      `<p>Hi ${escapeHtml(payload.recipientName)},</p>
-       <p>Thank you for claiming your pieces from Dreamers Shop. Your order <strong>${escapeHtml(
-         payload.orderNumber
-       )}</strong> is confirmed.</p>
-       <table style="width:100%;border-collapse:collapse;margin:16px 0;">
-         ${itemsRows}
-       </table>
-       <p><strong>Total:</strong> $${escapeHtml(payload.totalDisplay)}<br/>
-          <strong>Tracking Code:</strong> ${escapeHtml(payload.trackingCode)}<br/>
-          <strong>Shipping Address:</strong> ${escapeHtml(
-            payload.shippingAddress
-          )}</p>`
-    );
-
+    const rendered = buildOrderConfirmationTemplate(payload);
     return this.sendEmail({
       to: [{ email: payload.recipientEmail, name: payload.recipientName }],
-      subject: `Order ${payload.orderNumber} Confirmed — Dreamers Shop`,
-      body,
+      subject: rendered.subject,
+      body: rendered.html,
     });
   },
 
   async sendOrderStatusUpdateEmail(
     payload: OrderStatusEmailPayload
   ): Promise<SendEmailResult> {
-    const body = wrapEmailLayout(
-      `Order ${payload.orderNumber} — ${payload.statusLabel}`,
-      `<p>Hi ${escapeHtml(payload.recipientName)},</p>
-       <p>Your order <strong>${escapeHtml(
-         payload.orderNumber
-       )}</strong> status has been updated to <strong>${escapeHtml(
-        payload.statusLabel
-      )}</strong>.</p>
-       <p><strong>Tracking Code:</strong> ${escapeHtml(payload.trackingCode)}</p>
-       ${
-         payload.note
-           ? `<p><strong>Studio Note:</strong> ${escapeHtml(payload.note)}</p>`
-           : ""
-       }`
-    );
-
+    const rendered = buildOrderStatusUpdateTemplate(payload);
     return this.sendEmail({
       to: [{ email: payload.recipientEmail, name: payload.recipientName }],
-      subject: `Order ${payload.orderNumber} Update: ${payload.statusLabel}`,
-      body,
+      subject: rendered.subject,
+      body: rendered.html,
     });
   },
 
   async sendSupportTicketConfirmationEmail(
     payload: SupportTicketEmailPayload
   ): Promise<SendEmailResult> {
-    const body = wrapEmailLayout(
-      `Studio Desk received ticket ${payload.ticketNumber}`,
-      `<p>Hi ${escapeHtml(payload.name)},</p>
-       <p>We've logged your inquiry under ticket <strong>${escapeHtml(
-         payload.ticketNumber
-       )}</strong>.</p>
-       <p><strong>Topic:</strong> ${escapeHtml(payload.topic)}</p>
-       <blockquote style="border-left:3px solid #141414;padding-left:12px;margin:16px 0;color:#4a4843;">
-         ${escapeHtml(payload.message)}
-       </blockquote>
-       <p>Our Studio Desk team will follow up shortly.</p>`
-    );
-
+    const rendered = buildSupportTicketConfirmationTemplate(payload);
     return this.sendEmail({
       to: [{ email: payload.email, name: payload.name }],
-      subject: `[${payload.ticketNumber}] ${payload.topic} — Dreamers Studio Desk`,
-      body,
+      subject: rendered.subject,
+      body: rendered.html,
+    });
+  },
+
+  async sendSupportTicketReplyEmail(
+    payload: SupportTicketReplyEmailPayload
+  ): Promise<SendEmailResult> {
+    const rendered = buildSupportTicketReplyTemplate(payload);
+    return this.sendEmail({
+      to: [{ email: payload.email, name: payload.name }],
+      subject: rendered.subject,
+      body: rendered.html,
     });
   },
 
   async sendWaitlistConfirmationEmail(
     payload: WaitlistEmailPayload
   ): Promise<SendEmailResult> {
-    const body = wrapEmailLayout(
-      `You're on the ${payload.dropName} list`,
-      `<p>You're registered for early access to <strong>${escapeHtml(
-        payload.dropName
-      )}</strong>.</p>
-       <p>We'll email you ahead of public release with private access details.</p>`
-    );
-
+    const rendered = buildWaitlistConfirmationTemplate(payload);
     return this.sendEmail({
       to: [{ email: payload.email }],
-      subject: `Early Access Confirmed — ${payload.dropName}`,
-      body,
+      subject: rendered.subject,
+      body: rendered.html,
     });
   },
 };
