@@ -6,6 +6,14 @@ import { env } from "../../config/env.js";
 import { prisma } from "../../config/prisma.js";
 import { AppError } from "../../utils/appError.js";
 import { centsToDollars } from "../../utils/money.js";
+import { emailService } from "../email/email.service.js";
+import type {
+  AuthSessionMeta,
+  AuthSessionResult,
+  LoginInput,
+  RegisterInput,
+  SerializedUserDto,
+} from "./auth.types.js";
 
 export const REFRESH_COOKIE_NAME = "dreamers_rt";
 
@@ -21,7 +29,7 @@ export function formatSizeOut(size: Size): string {
   return size === Size.XXL ? "2XL" : size;
 }
 
-export function serializeUser(user: User) {
+export function serializeUser(user: User): SerializedUserDto {
   return {
     id: user.id,
     email: user.email,
@@ -107,16 +115,9 @@ function buildUniqueHandle(rawHandle: string | undefined, name: string): string 
 
 export const authService = {
   async register(
-    input: {
-      name: string;
-      email: string;
-      password: string;
-      handle?: string;
-      phone?: string;
-      defaultSize?: Size;
-    },
-    meta: { userAgent?: string; ipAddress?: string }
-  ) {
+    input: RegisterInput,
+    meta: AuthSessionMeta
+  ): Promise<AuthSessionResult> {
     const existing = await prisma.user.findUnique({
       where: { email: input.email },
       select: { id: true },
@@ -173,9 +174,9 @@ export const authService = {
   },
 
   async login(
-    input: { email: string; password: string },
-    meta: { userAgent?: string; ipAddress?: string }
-  ) {
+    input: LoginInput,
+    meta: AuthSessionMeta
+  ): Promise<AuthSessionResult> {
     const user = await prisma.user.findUnique({
       where: { email: input.email },
     });
@@ -292,7 +293,7 @@ export const authService = {
   async forgotPassword(email: string) {
     const user = await prisma.user.findUnique({
       where: { email },
-      select: { id: true, email: true },
+      select: { id: true, email: true, name: true },
     });
 
     // Always return cleanly to avoid leaking whether an email is registered
@@ -312,7 +313,13 @@ export const authService = {
       },
     });
 
-    // In production, send rawToken via SMTP/Resend email; in dev/test return it for verification
+    await emailService.sendPasswordResetEmail({
+      to: user.email,
+      resetToken: rawToken,
+      recipientName: user.name,
+    });
+
+    // In dev/test also return token for verification; production relies on Nylas delivery
     return {
       resetTokenForDev: env.isProd ? undefined : rawToken,
     };
