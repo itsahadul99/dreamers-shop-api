@@ -116,7 +116,22 @@ export interface SupportTicketEmailPayload {
   message: string;
 }
 
+export interface SupportTicketReplyEmailPayload {
+  ticketNumber: string;
+  name: string;
+  email: string;
+  topic: string;
+  status: string;
+  adminReply: string;
+}
+
 export interface WaitlistEmailPayload {
   email: string;
   dropName: string;
+}
+
+export interface TestEmailPayload {
+  to: string;
+  subject?: string;
+  message: string;
 }

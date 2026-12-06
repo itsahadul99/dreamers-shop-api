@@ -46,7 +46,8 @@ const envSchema = z
     FRONTEND_URL: z
       .string()
       .optional()
-      .default("https://dreamersshop.vercel.app"),
+      .default("https://arvynshop.vercel.app"),
+    STORE_NAME: z.string().optional().default(""),
 
     NYLAS_API_KEY: z.string().optional().default(""),
     NYLAS_API_URI: z

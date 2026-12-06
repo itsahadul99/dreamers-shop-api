@@ -27,18 +27,7 @@ export const emailController = {
   },
 
   async sendTestEmail(req: Request, res: Response): Promise<void> {
-    const { to, subject, message } = req.body as {
-      to: string;
-      subject: string;
-      message: string;
-    };
-
-    const result = await emailService.sendEmail({
-      to: [{ email: to }],
-      subject,
-      body: `<p>${message.replaceAll("<", "&lt;").replaceAll(">", "&gt;")}</p>`,
-      strict: false,
-    });
+    const result = await emailService.sendTestEmail(req.body);
 
     res.status(200).json({
       success: true,

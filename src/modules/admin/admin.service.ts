@@ -877,14 +877,13 @@ export const adminService = {
     });
 
     if (input.adminReply) {
-      const escapedReply = input.adminReply
-        .replaceAll("&", "&amp;")
-        .replaceAll("<", "&lt;")
-        .replaceAll(">", "&gt;");
-      await emailService.sendEmail({
-        to: [{ email: ticket.email, name: ticket.name }],
-        subject: `Re: [${ticket.ticketNumber}] ${ticket.topic}`,
-        body: `<p>Hi ${ticket.name.replaceAll("<", "&lt;")},</p><p>${escapedReply}</p><p>Status: <strong>${ticket.status}</strong></p>`,
+      await emailService.sendSupportTicketReplyEmail({
+        ticketNumber: ticket.ticketNumber,
+        name: ticket.name,
+        email: ticket.email,
+        topic: ticket.topic,
+        status: ticket.status,
+        adminReply: input.adminReply,
       });
     }
 
