@@ -473,30 +473,13 @@ async function main() {
     },
   });
 
-  // 6. Seed Default Store Settings (initialized from ENV, editable live in /admin)
+  // 6. Seed Default Store Settings (currency & shipping configurable by Admin)
   await prisma.storeSettings.upsert({
     where: { id: "default" },
     update: {},
     create: {
       id: "default",
       storeName,
-      shortMark,
-      tagline: process.env.STORE_TAGLINE || "Heavyweight Streetwear",
-      collectionLabel: process.env.STORE_COLLECTION_LABEL || "Collection 04",
-      supportEmail: process.env.SUPPORT_EMAIL || "studio@arvyn.shop",
-      logoUrl: process.env.LOGO_URL || null,
-      brandAccent: process.env.BRAND_ACCENT_COLOR || "#eb9a3c",
-      brandSecondary: process.env.BRAND_SECONDARY_COLOR || "#4ba3c7",
-      brandPageBg: process.env.BRAND_PAGE_BG || "#f4f3f1",
-      brandInk: process.env.BRAND_INK_COLOR || "#121212",
-      brandSoftInk: process.env.BRAND_SOFT_INK_COLOR || "#6b6863",
-      heroHeadlineSmall: process.env.HERO_HEADLINE_SMALL || "Made for",
-      heroHeadlineBig: process.env.HERO_HEADLINE_BIG || "EVERYDAY",
-      heroBadgeLeft: process.env.HERO_BADGE_LEFT || "520 GSM Heavy Terry",
-      heroBadgeRight: process.env.HERO_BADGE_RIGHT || "Limited to 120 pieces",
-      footerBlurb:
-        process.env.FOOTER_BLURB ||
-        "Heavyweight boxy streetwear built for everyday rotation. Limited runs, no restocks.",
       currencyCode: "USD",
       currencySymbol: "$",
       currencyLocale: "en-US",
@@ -505,6 +488,40 @@ async function main() {
       standardShippingCents: 1200,
       expressShippingCents: 2400,
       signupBonusCents: 0,
+    },
+  });
+
+  // 7. Seed Default Active Brand Registry Entries (matches DEFAULT_APP_NAME + demo Mobile Vita)
+  const defaultAppName = (process.env.DEFAULT_APP_NAME || "arvyn")
+    .trim()
+    .toLowerCase();
+  await prisma.brand.upsert({
+    where: { appName: defaultAppName },
+    update: {},
+    create: {
+      appName: defaultAppName,
+      displayName: storeName,
+      frontendUrl: process.env.FRONTEND_URL || "https://arvynshop.vercel.app",
+      apiUrl: process.env.API_PUBLIC_URL || "",
+      databaseEnvKey: "DATABASE_URL",
+      isActive: true,
+    },
+  });
+
+  await prisma.brand.upsert({
+    where: { appName: "mobile-vita" },
+    update: {},
+    create: {
+      appName: "mobile-vita",
+      displayName: process.env.BRAND_MOBILE_VITA_NAME || "Mobile Vita",
+      frontendUrl:
+        process.env.BRAND_MOBILE_VITA_FRONTEND_URL ||
+        "https://mobilevita.vercel.app",
+      apiUrl: process.env.BRAND_MOBILE_VITA_API_URL || process.env.API_PUBLIC_URL || "",
+      databaseEnvKey: process.env.BRAND_MOBILE_VITA_DATABASE_URL
+        ? "BRAND_MOBILE_VITA_DATABASE_URL"
+        : "DATABASE_URL",
+      isActive: true,
     },
   });
 

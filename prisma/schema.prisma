@@ -443,22 +443,7 @@ model DropWaitlist {
 
 model StoreSettings {
   id                         String   @id @default("default")
-  storeName                  String   @default("ARVYN SHOP")
-  shortMark                  String   @default("ARVYN")
-  tagline                    String   @default("Heavyweight Streetwear")
-  collectionLabel            String   @default("Collection 04")
-  supportEmail               String   @default("studio@arvyn.shop")
-  logoUrl                    String?
-  brandAccent                String   @default("#eb9a3c")
-  brandSecondary             String   @default("#4ba3c7")
-  brandPageBg                String   @default("#f4f3f1")
-  brandInk                   String   @default("#121212")
-  brandSoftInk               String   @default("#6b6863")
-  heroHeadlineSmall          String   @default("Made for")
-  heroHeadlineBig            String   @default("EVERYDAY")
-  heroBadgeLeft              String   @default("520 GSM Heavy Terry")
-  heroBadgeRight             String   @default("Limited to 120 pieces")
-  footerBlurb                String   @default("Heavyweight boxy streetwear built for everyday rotation. Limited runs, no restocks.")
+  storeName                  String   @default("Arvyn Shop")
   currencyCode               String   @default("USD") // e.g. USD, BDT, EUR, GBP
   currencySymbol             String   @default("$")   // e.g. $, ৳, €, £
   currencyLocale             String   @default("en-US")
@@ -468,6 +453,18 @@ model StoreSettings {
   expressShippingCents       Int      @default(2400)
   signupBonusCents           Int      @default(0)     // 0 by default; admin-configurable
   updatedAt                  DateTime @updatedAt
+}
+
+model Brand {
+  appName         String   @id // matches frontend NEXT_PUBLIC_APP_NAME (e.g. "arvyn")
+  displayName     String
+  frontendUrl     String   @default("")
+  apiUrl          String   @default("")
+  databaseEnvKey  String   @default("DATABASE_URL")
+  isActive        Boolean  @default(true)
+  inactiveMessage String   @default("This storefront is temporarily unavailable.")
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
 }
 
 model OrderEvent {

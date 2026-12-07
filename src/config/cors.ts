@@ -1,5 +1,6 @@
 import type { CorsOptions } from "cors";
 import { env } from "./env.js";
+import { getEnvBrandOrigins } from "./brands.js";
 import { AppError } from "../utils/appError.js";
 
 // Accepts ALL localhost / loopback origins on any port (http or https)
@@ -18,6 +19,7 @@ export function isOriginAllowed(origin: string | undefined): boolean {
 
   if (LOCALHOST_REGEX.test(normalized)) return true;
   if (frontendNormalized && normalized === frontendNormalized) return true;
+  if (getEnvBrandOrigins().includes(normalized)) return true;
   if (env.ALLOW_VERCEL_PREVIEWS === "true" && VERCEL_REGEX.test(normalized)) {
     return true;
   }
@@ -48,6 +50,7 @@ export const corsOptions: CorsOptions = {
     "Idempotency-Key",
     "X-Request-Id",
     "X-Guest-Cart-Id",
+    "X-App-Name",
   ],
   exposedHeaders: ["X-Request-Id", "RateLimit-Remaining", "RateLimit-Reset"],
   maxAge: 86400,

@@ -92,6 +92,11 @@ export function optionalAuth(
   next();
 }
 
+export function isSuperAdminEmail(email?: string | null): boolean {
+  if (!email) return false;
+  return env.superAdminEmails.includes(email.trim().toLowerCase());
+}
+
 export function requireRole(...roles: Role[]) {
   return (req: Request, _res: Response, next: NextFunction): void => {
     if (!req.user) {
@@ -110,4 +115,26 @@ export function requireRole(...roles: Role[]) {
     }
     next();
   };
+}
+
+export function requireSuperAdmin(
+  req: Request,
+  _res: Response,
+  next: NextFunction
+): void {
+  if (!req.user) {
+    next(new AppError(401, "UNAUTHORIZED", "Authentication required"));
+    return;
+  }
+  if (req.user.role !== "ADMIN" || !isSuperAdminEmail(req.user.email)) {
+    next(
+      new AppError(
+        403,
+        "FORBIDDEN",
+        "Super Admin privileges required for platform brand controls"
+      )
+    );
+    return;
+  }
+  next();
 }

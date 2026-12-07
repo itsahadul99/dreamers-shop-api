@@ -146,35 +146,9 @@ export const updateTicketBodySchema = z
   })
   .strict();
 
-const hexColor = z
-  .string()
-  .trim()
-  .regex(/^#[0-9a-fA-F]{6}$/, "Must be a valid 6-digit hex color like #eb9a3c");
-
 export const updateSettingsBodySchema = z
   .object({
     storeName: z.string().trim().min(2).max(80).optional(),
-    shortMark: z.string().trim().min(2).max(20).optional(),
-    tagline: z.string().trim().min(2).max(120).optional(),
-    collectionLabel: z.string().trim().min(2).max(40).optional(),
-    supportEmail: z.string().trim().email().max(120).optional(),
-    logoUrl: z
-      .string()
-      .trim()
-      .max(500)
-      .optional()
-      .nullable()
-      .transform((v) => (v === "" ? null : v)),
-    brandAccent: hexColor.optional(),
-    brandSecondary: hexColor.optional(),
-    brandPageBg: hexColor.optional(),
-    brandInk: hexColor.optional(),
-    brandSoftInk: hexColor.optional(),
-    heroHeadlineSmall: z.string().trim().min(1).max(40).optional(),
-    heroHeadlineBig: z.string().trim().min(1).max(30).optional(),
-    heroBadgeLeft: z.string().trim().min(1).max(60).optional(),
-    heroBadgeRight: z.string().trim().min(1).max(60).optional(),
-    footerBlurb: z.string().trim().min(10).max(320).optional(),
     currencyCode: z.string().trim().min(3).max(5).toUpperCase().optional(),
     currencySymbol: z.string().trim().min(1).max(6).optional(),
     currencyLocale: z.string().trim().min(2).max(16).optional(),

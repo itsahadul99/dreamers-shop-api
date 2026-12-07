@@ -53,27 +53,11 @@ const envSchema = z
       .string()
       .optional()
       .default("https://arvynshop.vercel.app"),
+    API_PUBLIC_URL: z.string().optional().default(""),
+    DEFAULT_APP_NAME: z.string().optional().default("arvyn"),
     STORE_NAME: z.string().optional().default("Arvyn Shop"),
-    STORE_SHORT_MARK: z.string().optional().default("ARVYN"),
-    STORE_TAGLINE: z.string().optional().default("Heavyweight Streetwear"),
-    STORE_COLLECTION_LABEL: z.string().optional().default("Collection 04"),
-    SUPPORT_EMAIL: z.string().optional().default("studio@arvyn.shop"),
-    LOGO_URL: z.string().optional().default(""),
-    BRAND_ACCENT_COLOR: z.string().optional().default("#eb9a3c"),
-    BRAND_SECONDARY_COLOR: z.string().optional().default("#4ba3c7"),
-    BRAND_PAGE_BG: z.string().optional().default("#f4f3f1"),
-    BRAND_INK_COLOR: z.string().optional().default("#121212"),
-    BRAND_SOFT_INK_COLOR: z.string().optional().default("#6b6863"),
-    HERO_HEADLINE_SMALL: z.string().optional().default("Made for"),
-    HERO_HEADLINE_BIG: z.string().optional().default("EVERYDAY"),
-    HERO_BADGE_LEFT: z.string().optional().default("520 GSM Heavy Terry"),
-    HERO_BADGE_RIGHT: z.string().optional().default("Limited to 120 pieces"),
-    FOOTER_BLURB: z
-      .string()
-      .optional()
-      .default(
-        "Heavyweight boxy streetwear built for everyday rotation. Limited runs, no restocks."
-      ),
+    BRANDS_CONFIG: z.string().optional().default(""),
+    SUPER_ADMIN_EMAILS: z.string().optional().default(""),
 
     NYLAS_API_KEY: z.string().optional().default(""),
     NYLAS_API_URI: z
@@ -137,5 +121,11 @@ export const env = {
   isDev: parsed.data.NODE_ENV === "development",
   extraCorsOrigins: parsed.data.CORS_ORIGINS.split(",")
     .map((o) => o.trim().replace(/\/$/, ""))
+    .filter(Boolean),
+  superAdminEmails: (
+    parsed.data.SUPER_ADMIN_EMAILS.trim() || parsed.data.ADMIN_EMAIL
+  )
+    .split(",")
+    .map((e) => e.trim().toLowerCase())
     .filter(Boolean),
 };
