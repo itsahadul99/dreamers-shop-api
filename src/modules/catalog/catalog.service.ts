@@ -24,6 +24,16 @@ const CATEGORY_DISPLAY: Record<Category, string> = {
   [Category.JACKETS]: "Jackets",
 };
 
+/** Keep only string→string entries from the stored JSON spec sheet. */
+export function normalizeSpecs(raw: unknown): Record<string, string> | null {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const out: Record<string, string> = {};
+  for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+    if (typeof v === "string" && v.trim()) out[k] = v;
+  }
+  return Object.keys(out).length ? out : null;
+}
+
 export function serializeProduct(
   p: RawProductForSerialization
 ): SerializedProductDto {
@@ -36,7 +46,7 @@ export function serializeProduct(
             reviewList.reduce((acc, r) => acc + r.rating, 0) / reviewCount
           ).toFixed(1)
         )
-      : 4.9;
+      : 0; // no reviews yet — never invent a rating
 
   const totalAvailableStock = p.variants.reduce(
     (sum, v) =>
@@ -66,6 +76,7 @@ export function serializeProduct(
     tint: p.tint,
     tag: p.tag,
     blurb: p.blurb,
+    specs: normalizeSpecs(p.specs),
     variants: p.variants.map((v) => ({
       id: v.id,
       name: v.name,
@@ -264,10 +275,23 @@ export const catalogService = {
   },
 
   async createReview(
-    userId: string,
+    userId: string | undefined,
     productId: string,
     input: CreateReviewInput
   ) {
+    // Honeypot tripped: pretend success so bots don't learn the check exists.
+    if (input.website) {
+      return {
+        id: "pending",
+        author: input.name ?? "Guest",
+        city: input.city ?? "",
+        rating: input.rating,
+        quote: input.quote,
+        verifiedPurchase: false,
+        createdAt: new Date().toISOString(),
+      };
+    }
+
     const product = await prisma.product.findFirst({
       where: { id: productId, isActive: true },
       select: { id: true },
@@ -276,24 +300,40 @@ export const catalogService = {
       throw new AppError(404, "NOT_FOUND", "Product not found");
     }
 
+    // Members: one review per product. Guests: block exact duplicate text.
     const existing = await prisma.review.findFirst({
-      where: { productId, userId },
+      where: userId
+        ? { productId, userId }
+        : { productId, userId: null, quote: input.quote },
       select: { id: true },
     });
     if (existing) {
       throw new AppError(
         409,
         "CONFLICT",
-        "You have already reviewed this piece"
+        userId
+          ? "You have already reviewed this product"
+          : "This review has already been posted"
+      );
+    }
+
+    if (!userId && !input.name) {
+      throw new AppError(
+        400,
+        "VALIDATION_ERROR",
+        "Please enter your name to post a review"
       );
     }
 
     const [user, purchasedOrder] = await Promise.all([
-      prisma.user.findUnique({
-        where: { id: userId },
-        select: { name: true },
-      }),
-      prisma.order.findFirst({
+      userId
+        ? prisma.user.findUnique({
+            where: { id: userId },
+            select: { name: true },
+          })
+        : Promise.resolve(null),
+      userId
+        ? prisma.order.findFirst({
         where: {
           userId,
           status: {
@@ -307,14 +347,15 @@ export const catalogService = {
           items: { some: { productId } },
         },
         select: { id: true },
-      }),
+      })
+        : Promise.resolve(null),
     ]);
 
     const review = await prisma.review.create({
       data: {
         productId,
         userId,
-        authorName: user?.name ?? "Dreamers Member",
+        authorName: user?.name ?? input.name ?? "Guest",
         city: input.city ?? "",
         rating: input.rating,
         quote: input.quote,

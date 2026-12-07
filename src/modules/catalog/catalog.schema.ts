@@ -24,5 +24,9 @@ export const createReviewBodySchema = z
     rating: z.number().int().min(1).max(5),
     quote: z.string().trim().min(10).max(600),
     city: z.string().trim().max(60).optional().default(""),
+    /** Display name — required for guests, ignored for signed-in customers. */
+    name: z.string().trim().min(2).max(60).optional(),
+    /** Honeypot: real users never fill this hidden field; bots do. */
+    website: z.string().max(200).optional().default(""),
   })
   .strict();

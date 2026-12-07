@@ -49,7 +49,14 @@ export const createProductBodySchema = z
     name: z.string().trim().min(2).max(100),
     category: z.nativeEnum(Category),
     priceCents: z.number().int().min(100),
-    gsm: z.number().int().min(120).max(1200).default(520),
+    gsm: z.number().int().min(0).max(1200).default(520),
+    /** Optional display label (e.g. "Foldable", "Accessory"); defaults from category. */
+    categorySingular: z.string().trim().min(2).max(40).optional(),
+    /** Spec sheet shown on product + compare pages, e.g. { Display: "6.9″ OLED" }. */
+    specs: z
+      .record(z.string().trim().min(1).max(40), z.string().trim().max(120))
+      .refine((r) => Object.keys(r).length <= 12, "At most 12 spec rows")
+      .optional(),
     editionTotal: z.number().int().min(1).max(10000).default(120),
     tint: z.string().trim().min(4).max(20).default("#e8642a"),
     tag: z.string().trim().max(80).optional().nullable(),
@@ -85,7 +92,13 @@ export const updateProductBodySchema = z
     name: z.string().trim().min(2).max(100).optional(),
     category: z.nativeEnum(Category).optional(),
     priceCents: z.number().int().min(100).optional(),
-    gsm: z.number().int().min(120).max(1200).optional(),
+    gsm: z.number().int().min(0).max(1200).optional(),
+    categorySingular: z.string().trim().min(2).max(40).optional(),
+    /** Spec sheet shown on product + compare pages, e.g. { Display: "6.9″ OLED" }. */
+    specs: z
+      .record(z.string().trim().min(1).max(40), z.string().trim().max(120))
+      .refine((r) => Object.keys(r).length <= 12, "At most 12 spec rows")
+      .optional(),
     editionTotal: z.number().int().min(1).max(10000).optional(),
     tint: z.string().trim().min(4).max(20).optional(),
     tag: z.string().trim().max(80).optional().nullable(),

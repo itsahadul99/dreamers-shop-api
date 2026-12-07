@@ -30,7 +30,7 @@ export const catalogController = {
 
   async createReview(req: Request, res: Response): Promise<void> {
     const review = await catalogService.createReview(
-      req.user!.id,
+      req.user?.id,
       req.params.id,
       req.body
     );

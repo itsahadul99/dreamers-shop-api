@@ -9,7 +9,35 @@ import {
   Size,
 } from "@prisma/client";
 
-const prisma = new PrismaClient();
+import {
+  MV_LOOKBOOK,
+  MV_PRODUCTS,
+  MV_PROMOS,
+  MV_REVIEWS,
+  MV_SETTINGS,
+} from "./seed-data/mobile-vita.js";
+
+/**
+ * Brand-aware seeding. Run once per brand database:
+ *   pnpm prisma:seed                         -> arvyn (fashion) into DATABASE_URL
+ *   SEED_BRAND=mobile-vita pnpm prisma:seed  -> phones into BRAND_MOBILE_VITA_DATABASE_URL
+ */
+const SEED_BRAND = (process.env.SEED_BRAND || process.env.DEFAULT_APP_NAME || "arvyn")
+  .trim()
+  .toLowerCase()
+  .replace(/[^a-z0-9_-]/g, "");
+const IS_MOBILE_VITA = SEED_BRAND === "mobile-vita" || SEED_BRAND === "mobilevita";
+const brandDbKey = `BRAND_${SEED_BRAND.toUpperCase().replace(/-/g, "_")}_DATABASE_URL`;
+const brandDbUrl =
+  SEED_BRAND === "arvyn" ? undefined : process.env[brandDbKey]?.trim();
+
+if (SEED_BRAND !== "arvyn" && !brandDbUrl) {
+  throw new Error(`SEED_BRAND=${SEED_BRAND} requires ${brandDbKey} to be set.`);
+}
+
+const prisma = new PrismaClient(
+  brandDbUrl ? { datasources: { db: { url: brandDbUrl } } } : undefined
+);
 
 const SIZES: Size[] = [Size.S, Size.M, Size.L, Size.XL, Size.XXL];
 
@@ -340,12 +368,30 @@ const SEED_REVIEWS = [
   },
 ];
 
+interface SeedVariant {
+  id: string;
+  name: string;
+  swatch: string;
+  image: string;
+  stageBg?: string;
+  stockPerSize: number[];
+}
+type SeedProduct = Omit<(typeof SEED_PRODUCTS)[number], "variants"> & {
+  variants: SeedVariant[];
+  specs?: Record<string, string>;
+};
+const ACTIVE_PRODUCTS: SeedProduct[] = IS_MOBILE_VITA ? MV_PRODUCTS : SEED_PRODUCTS;
+const ACTIVE_LOOKBOOK = IS_MOBILE_VITA ? MV_LOOKBOOK : SEED_LOOKBOOK;
+const ACTIVE_PROMOS = IS_MOBILE_VITA ? MV_PROMOS : SEED_PROMOS;
+const ACTIVE_REVIEWS = IS_MOBILE_VITA ? MV_REVIEWS : SEED_REVIEWS;
+const SKU_PREFIX = IS_MOBILE_VITA ? "MV" : "DRM";
+
 async function main() {
-  console.log("🌱 Seeding Dreamers Shop Capsule 04 database...");
+  console.log(`🌱 Seeding "${SEED_BRAND}" brand database...`);
 
   // 1. Seed Products, Variants, and Per-Size SKUs
-  for (let pIdx = 0; pIdx < SEED_PRODUCTS.length; pIdx++) {
-    const prod = SEED_PRODUCTS[pIdx];
+  for (let pIdx = 0; pIdx < ACTIVE_PRODUCTS.length; pIdx++) {
+    const prod = ACTIVE_PRODUCTS[pIdx];
     await prisma.product.upsert({
       where: { id: prod.id },
       update: {
@@ -359,6 +405,7 @@ async function main() {
         tint: prod.tint,
         tag: prod.tag,
         blurb: prod.blurb,
+        specs: prod.specs,
       },
       create: {
         id: prod.id,
@@ -373,6 +420,7 @@ async function main() {
         tint: prod.tint,
         tag: prod.tag,
         blurb: prod.blurb,
+        specs: prod.specs,
         showOnRack: pIdx < 5,
       },
     });
@@ -401,7 +449,7 @@ async function main() {
 
       for (let sIdx = 0; sIdx < SIZES.length; sIdx++) {
         const size = SIZES[sIdx];
-        const skuCode = `DRM-${prod.indexCode}-${v.id.toUpperCase()}-${size}`;
+        const skuCode = `${SKU_PREFIX}-${prod.indexCode}-${v.id.toUpperCase()}-${size}`;
         await prisma.productSku.upsert({
           where: { variantId_size: { variantId: v.id, size } },
           update: {},
@@ -417,7 +465,7 @@ async function main() {
   }
 
   // 2. Seed Lookbook
-  for (const shot of SEED_LOOKBOOK) {
+  for (const shot of ACTIVE_LOOKBOOK) {
     await prisma.lookbookShot.upsert({
       where: { id: shot.id },
       update: shot,
@@ -426,7 +474,7 @@ async function main() {
   }
 
   // 3. Seed Promo Codes
-  for (const promo of SEED_PROMOS) {
+  for (const promo of ACTIVE_PROMOS) {
     await prisma.promoCode.upsert({
       where: { code: promo.code },
       update: {
@@ -440,7 +488,7 @@ async function main() {
   }
 
   // 4. Seed Reviews
-  for (const rev of SEED_REVIEWS) {
+  for (const rev of ACTIVE_REVIEWS) {
     await prisma.review.upsert({
       where: { id: rev.id },
       update: {},
@@ -450,12 +498,28 @@ async function main() {
 
   // 5. Seed Admin User
   const adminEmail = (
-    process.env.ADMIN_EMAIL || "admin@arvyn.studio"
+    (IS_MOBILE_VITA && process.env.BRAND_MOBILE_VITA_ADMIN_EMAIL) ||
+    process.env.ADMIN_EMAIL ||
+    "admin@arvyn.studio"
   ).toLowerCase();
-  const adminPassword = process.env.ADMIN_PASSWORD || "ChangeMeAdmin!2026";
+  const adminPassword =
+    (IS_MOBILE_VITA && process.env.BRAND_MOBILE_VITA_ADMIN_PASSWORD) ||
+    process.env.ADMIN_PASSWORD ||
+    "ChangeMeAdmin!2026";
+  if (adminPassword === "ChangeMeAdmin!2026" && SEED_BRAND !== "arvyn") {
+    throw new Error(
+      "Refusing to seed a hosted brand database with the default admin password. Set BRAND_" +
+        SEED_BRAND.toUpperCase().replace(/-/g, "_") +
+        "_ADMIN_PASSWORD."
+    );
+  }
   const passwordHash = await argon2.hash(adminPassword);
-  const storeName = process.env.STORE_NAME || "ARVYN SHOP";
-  const shortMark = process.env.STORE_SHORT_MARK || "ARVYN";
+  const storeName = IS_MOBILE_VITA
+    ? MV_SETTINGS.storeName
+    : process.env.STORE_NAME || "ARVYN SHOP";
+  const shortMark = IS_MOBILE_VITA
+    ? "MOBILEVITA"
+    : process.env.STORE_SHORT_MARK || "ARVYN";
   const adminHandle = `@${shortMark.toLowerCase().replace(/[^a-z0-9]/g, "") || "store"}.admin`;
 
   await prisma.user.upsert({
@@ -484,9 +548,11 @@ async function main() {
       currencySymbol: "$",
       currencyLocale: "en-US",
       exchangeRate: 1.0,
-      freeShippingThresholdCents: 15000,
-      standardShippingCents: 1200,
-      expressShippingCents: 2400,
+      freeShippingThresholdCents: IS_MOBILE_VITA
+        ? MV_SETTINGS.freeShippingThresholdCents
+        : 15000,
+      standardShippingCents: IS_MOBILE_VITA ? MV_SETTINGS.standardShippingCents : 1200,
+      expressShippingCents: IS_MOBILE_VITA ? MV_SETTINGS.expressShippingCents : 2400,
       signupBonusCents: 0,
     },
   });
