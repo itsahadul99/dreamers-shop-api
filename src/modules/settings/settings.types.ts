@@ -8,6 +8,21 @@ export interface SupportedCurrency {
 
 export interface StoreSettingsDto {
   storeName: string;
+  shortMark: string;
+  tagline: string;
+  collectionLabel: string;
+  supportEmail: string;
+  logoUrl: string | null;
+  brandAccent: string;
+  brandSecondary: string;
+  brandPageBg: string;
+  brandInk: string;
+  brandSoftInk: string;
+  heroHeadlineSmall: string;
+  heroHeadlineBig: string;
+  heroBadgeLeft: string;
+  heroBadgeRight: string;
+  footerBlurb: string;
   currencyCode: string;
   currencySymbol: string;
   currencyLocale: string;

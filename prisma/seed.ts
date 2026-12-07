@@ -450,10 +450,13 @@ async function main() {
 
   // 5. Seed Admin User
   const adminEmail = (
-    process.env.ADMIN_EMAIL || "admin@dreamers.studio"
+    process.env.ADMIN_EMAIL || "admin@arvyn.studio"
   ).toLowerCase();
   const adminPassword = process.env.ADMIN_PASSWORD || "ChangeMeAdmin!2026";
   const passwordHash = await argon2.hash(adminPassword);
+  const storeName = process.env.STORE_NAME || "ARVYN SHOP";
+  const shortMark = process.env.STORE_SHORT_MARK || "ARVYN";
+  const adminHandle = `@${shortMark.toLowerCase().replace(/[^a-z0-9]/g, "") || "store"}.admin`;
 
   await prisma.user.upsert({
     where: { email: adminEmail },
@@ -461,8 +464,8 @@ async function main() {
     create: {
       email: adminEmail,
       passwordHash,
-      name: "Dreamers Studio Admin",
-      handle: "@dreamers.admin",
+      name: `${storeName} Admin`,
+      handle: adminHandle,
       role: Role.ADMIN,
       tier: MemberTier.FOUNDING_DREAMER,
       storeCreditCents: 0,
@@ -470,13 +473,30 @@ async function main() {
     },
   });
 
-  // 6. Seed Default Store Settings (currency & shipping configurable by Super Admin)
+  // 6. Seed Default Store Settings (initialized from ENV, editable live in /admin)
   await prisma.storeSettings.upsert({
     where: { id: "default" },
     update: {},
     create: {
       id: "default",
-      storeName: "Dreamers Shop",
+      storeName,
+      shortMark,
+      tagline: process.env.STORE_TAGLINE || "Heavyweight Streetwear",
+      collectionLabel: process.env.STORE_COLLECTION_LABEL || "Collection 04",
+      supportEmail: process.env.SUPPORT_EMAIL || "studio@arvyn.shop",
+      logoUrl: process.env.LOGO_URL || null,
+      brandAccent: process.env.BRAND_ACCENT_COLOR || "#eb9a3c",
+      brandSecondary: process.env.BRAND_SECONDARY_COLOR || "#4ba3c7",
+      brandPageBg: process.env.BRAND_PAGE_BG || "#f4f3f1",
+      brandInk: process.env.BRAND_INK_COLOR || "#121212",
+      brandSoftInk: process.env.BRAND_SOFT_INK_COLOR || "#6b6863",
+      heroHeadlineSmall: process.env.HERO_HEADLINE_SMALL || "Made for",
+      heroHeadlineBig: process.env.HERO_HEADLINE_BIG || "EVERYDAY",
+      heroBadgeLeft: process.env.HERO_BADGE_LEFT || "520 GSM Heavy Terry",
+      heroBadgeRight: process.env.HERO_BADGE_RIGHT || "Limited to 120 pieces",
+      footerBlurb:
+        process.env.FOOTER_BLURB ||
+        "Heavyweight boxy streetwear built for everyday rotation. Limited runs, no restocks.",
       currencyCode: "USD",
       currencySymbol: "$",
       currencyLocale: "en-US",

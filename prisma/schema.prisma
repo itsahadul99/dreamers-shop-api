@@ -443,7 +443,22 @@ model DropWaitlist {
 
 model StoreSettings {
   id                         String   @id @default("default")
-  storeName                  String   @default("Dreamers Shop")
+  storeName                  String   @default("ARVYN SHOP")
+  shortMark                  String   @default("ARVYN")
+  tagline                    String   @default("Heavyweight Streetwear")
+  collectionLabel            String   @default("Collection 04")
+  supportEmail               String   @default("studio@arvyn.shop")
+  logoUrl                    String?
+  brandAccent                String   @default("#eb9a3c")
+  brandSecondary             String   @default("#4ba3c7")
+  brandPageBg                String   @default("#f4f3f1")
+  brandInk                   String   @default("#121212")
+  brandSoftInk               String   @default("#6b6863")
+  heroHeadlineSmall          String   @default("Made for")
+  heroHeadlineBig            String   @default("EVERYDAY")
+  heroBadgeLeft              String   @default("520 GSM Heavy Terry")
+  heroBadgeRight             String   @default("Limited to 120 pieces")
+  footerBlurb                String   @default("Heavyweight boxy streetwear built for everyday rotation. Limited runs, no restocks.")
   currencyCode               String   @default("USD") // e.g. USD, BDT, EUR, GBP
   currencySymbol             String   @default("$")   // e.g. $, ৳, €, £
   currencyLocale             String   @default("en-US")

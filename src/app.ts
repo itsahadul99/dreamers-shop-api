@@ -79,9 +79,9 @@ export function createApp() {
     res.status(200).json({
       success: true,
       data: {
-        name: "Dreamers Shop API",
+        name: `${env.STORE_NAME || "Storefront"} API`,
         version: "v1",
-        frontend: "https://dreamersshop.vercel.app",
+        frontend: env.FRONTEND_URL,
         endpoints: {
           health: "/health",
           ready: "/ready",

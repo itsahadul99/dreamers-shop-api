@@ -7,15 +7,21 @@ const envSchema = z
       .enum(["development", "test", "production"])
       .default("development"),
     PORT: z.coerce.number().int().min(1).max(65535).default(4000),
-    APP_NAME: z.string().default("dreamers-shop-api"),
+    APP_NAME: z.string().default("storefront-api"),
 
     DATABASE_URL: z
       .string()
       .default(
-        "postgresql://postgres:postgres@localhost:5432/dreamers_shop?schema=public"
+        "postgresql://postgres:postgres@localhost:5432/arvyn_shop?schema=public"
       ),
 
-    CORS_ORIGINS: z.string().default("https://dreamersshop.vercel.app"),
+    CORS_ORIGINS: z
+      .string()
+      .default("https://arvynshop.vercel.app,https://dreamersshop.vercel.app"),
+    ALLOW_VERCEL_PREVIEWS: z
+      .enum(["true", "false"])
+      .optional()
+      .default("true"),
 
     JWT_ACCESS_SECRET: z
       .string()
@@ -47,7 +53,27 @@ const envSchema = z
       .string()
       .optional()
       .default("https://arvynshop.vercel.app"),
-    STORE_NAME: z.string().optional().default(""),
+    STORE_NAME: z.string().optional().default("Arvyn Shop"),
+    STORE_SHORT_MARK: z.string().optional().default("ARVYN"),
+    STORE_TAGLINE: z.string().optional().default("Heavyweight Streetwear"),
+    STORE_COLLECTION_LABEL: z.string().optional().default("Collection 04"),
+    SUPPORT_EMAIL: z.string().optional().default("studio@arvyn.shop"),
+    LOGO_URL: z.string().optional().default(""),
+    BRAND_ACCENT_COLOR: z.string().optional().default("#eb9a3c"),
+    BRAND_SECONDARY_COLOR: z.string().optional().default("#4ba3c7"),
+    BRAND_PAGE_BG: z.string().optional().default("#f4f3f1"),
+    BRAND_INK_COLOR: z.string().optional().default("#121212"),
+    BRAND_SOFT_INK_COLOR: z.string().optional().default("#6b6863"),
+    HERO_HEADLINE_SMALL: z.string().optional().default("Made for"),
+    HERO_HEADLINE_BIG: z.string().optional().default("EVERYDAY"),
+    HERO_BADGE_LEFT: z.string().optional().default("520 GSM Heavy Terry"),
+    HERO_BADGE_RIGHT: z.string().optional().default("Limited to 120 pieces"),
+    FOOTER_BLURB: z
+      .string()
+      .optional()
+      .default(
+        "Heavyweight boxy streetwear built for everyday rotation. Limited runs, no restocks."
+      ),
 
     NYLAS_API_KEY: z.string().optional().default(""),
     NYLAS_API_URI: z
@@ -66,7 +92,7 @@ const envSchema = z
     SMTP_PORT: z.coerce.number().int().default(587),
     SMTP_USER: z.string().optional().default(""),
     SMTP_PASS: z.string().optional().default(""),
-    MAIL_FROM: z.string().default("Dreamers Shop <studio@dreamers.shop>"),
+    MAIL_FROM: z.string().default("ARVYN SHOP <studio@arvyn.shop>"),
   })
   .superRefine((data, ctx) => {
     if (data.NODE_ENV === "production") {
