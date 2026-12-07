@@ -31,6 +31,8 @@ export interface CreateProductInput {
   id: string;
   name: string;
   category: Category;
+  categorySingular?: string;
+  specs?: Record<string, string>;
   priceCents: number;
   gsm: number;
   editionTotal: number;
@@ -56,6 +58,8 @@ export interface CreateProductInput {
 export interface UpdateProductInput {
   name?: string;
   category?: Category;
+  categorySingular?: string;
+  specs?: Record<string, string>;
   priceCents?: number;
   gsm?: number;
   editionTotal?: number;

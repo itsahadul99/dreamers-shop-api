@@ -1,5 +1,7 @@
+import { env } from "../../config/env.js";
 import { prisma } from "../../config/prisma.js";
 import { centsToDollars } from "../../utils/money.js";
+import type { ResolvedBrandInfo } from "../../middleware/brandContext.js";
 import type { StoreSettingsDto, SupportedCurrency } from "./settings.types.js";
 
 export const SUPPORTED_CURRENCIES: readonly SupportedCurrency[] = [
@@ -17,24 +19,28 @@ export async function getOrCreateStoreSettings() {
     update: {},
     create: {
       id: "default",
-      storeName: "Dreamers Shop",
+      storeName: env.STORE_NAME || "Arvyn Shop",
       currencyCode: "USD",
       currencySymbol: "$",
       currencyLocale: "en-US",
       exchangeRate: 1.0,
-      freeShippingThresholdCents: 15000,
-      standardShippingCents: 1200,
-      expressShippingCents: 2400,
+      freeShippingThresholdCents: env.FREE_SHIPPING_THRESHOLD_CENTS,
+      standardShippingCents: env.STANDARD_SHIPPING_CENTS,
+      expressShippingCents: env.EXPRESS_SHIPPING_CENTS,
       signupBonusCents: 0,
     },
   });
 }
 
 export const settingsService = {
-  async getPublicSettings(): Promise<StoreSettingsDto> {
+  async getPublicSettings(brand?: ResolvedBrandInfo): Promise<StoreSettingsDto> {
     const s = await getOrCreateStoreSettings();
     return {
-      storeName: s.storeName,
+      storeName: brand?.displayName || s.storeName,
+      appName: brand?.appName || env.DEFAULT_APP_NAME,
+      brandActive: brand ? brand.isActive : true,
+      brandInactiveMessage:
+        brand?.inactiveMessage || "This storefront is temporarily unavailable.",
       currencyCode: s.currencyCode,
       currencySymbol: s.currencySymbol,
       currencyLocale: s.currencyLocale,

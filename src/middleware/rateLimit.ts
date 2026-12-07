@@ -47,6 +47,13 @@ export const promoLimiter = createLimiter(
   "Too many promo code attempts. Please try again later."
 );
 
+// Public review submissions (guests allowed): 5 reviews / 15 min per IP
+export const reviewLimiter = createLimiter(
+  15 * 60 * 1000,
+  5,
+  "You're posting reviews too quickly. Please try again in a few minutes."
+);
+
 // Support form & Drop waitlist spam protection
 export const supportLimiter = createLimiter(
   15 * 60 * 1000,

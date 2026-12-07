@@ -7,15 +7,21 @@ const envSchema = z
       .enum(["development", "test", "production"])
       .default("development"),
     PORT: z.coerce.number().int().min(1).max(65535).default(4000),
-    APP_NAME: z.string().default("dreamers-shop-api"),
+    APP_NAME: z.string().default("storefront-api"),
 
     DATABASE_URL: z
       .string()
       .default(
-        "postgresql://postgres:postgres@localhost:5432/dreamers_shop?schema=public"
+        "postgresql://postgres:postgres@localhost:5432/arvyn_shop?schema=public"
       ),
 
-    CORS_ORIGINS: z.string().default("https://dreamersshop.vercel.app"),
+    CORS_ORIGINS: z
+      .string()
+      .default("https://arvynshop.vercel.app,https://dreamersshop.vercel.app"),
+    ALLOW_VERCEL_PREVIEWS: z
+      .enum(["true", "false"])
+      .optional()
+      .default("true"),
 
     JWT_ACCESS_SECRET: z
       .string()
@@ -47,7 +53,11 @@ const envSchema = z
       .string()
       .optional()
       .default("https://arvynshop.vercel.app"),
-    STORE_NAME: z.string().optional().default(""),
+    API_PUBLIC_URL: z.string().optional().default(""),
+    DEFAULT_APP_NAME: z.string().optional().default("arvyn"),
+    STORE_NAME: z.string().optional().default("Arvyn Shop"),
+    BRANDS_CONFIG: z.string().optional().default(""),
+    SUPER_ADMIN_EMAILS: z.string().optional().default(""),
 
     NYLAS_API_KEY: z.string().optional().default(""),
     NYLAS_API_URI: z
@@ -66,7 +76,7 @@ const envSchema = z
     SMTP_PORT: z.coerce.number().int().default(587),
     SMTP_USER: z.string().optional().default(""),
     SMTP_PASS: z.string().optional().default(""),
-    MAIL_FROM: z.string().default("Dreamers Shop <studio@dreamers.shop>"),
+    MAIL_FROM: z.string().default("ARVYN SHOP <studio@arvyn.shop>"),
   })
   .superRefine((data, ctx) => {
     if (data.NODE_ENV === "production") {
@@ -111,5 +121,11 @@ export const env = {
   isDev: parsed.data.NODE_ENV === "development",
   extraCorsOrigins: parsed.data.CORS_ORIGINS.split(",")
     .map((o) => o.trim().replace(/\/$/, ""))
+    .filter(Boolean),
+  superAdminEmails: (
+    parsed.data.SUPER_ADMIN_EMAILS.trim() || parsed.data.ADMIN_EMAIL
+  )
+    .split(",")
+    .map((e) => e.trim().toLowerCase())
     .filter(Boolean),
 };

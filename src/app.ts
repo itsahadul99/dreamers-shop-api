@@ -25,6 +25,8 @@ import { webhooksRouter } from "./modules/webhooks/webhooks.routes.js";
 import { adminRouter } from "./modules/admin/admin.routes.js";
 import { emailRouter } from "./modules/email/email.routes.js";
 import { settingsRouter } from "./modules/settings/settings.routes.js";
+import { platformRouter } from "./modules/platform/platform.routes.js";
+import { brandContextMiddleware } from "./middleware/brandContext.js";
 
 export function createApp() {
   const app = express();
@@ -79,9 +81,9 @@ export function createApp() {
     res.status(200).json({
       success: true,
       data: {
-        name: "Dreamers Shop API",
+        name: `${env.STORE_NAME || "Storefront"} API`,
         version: "v1",
-        frontend: "https://dreamersshop.vercel.app",
+        frontend: env.FRONTEND_URL,
         endpoints: {
           health: "/health",
           ready: "/ready",
@@ -96,6 +98,7 @@ export function createApp() {
           support: "/api/v1/support",
           webhooks: "/api/v1/webhooks",
           admin: "/api/v1/admin",
+          platform: "/api/v1/platform",
           email: "/api/v1/email",
           settings: "/api/v1/settings",
         },
@@ -103,9 +106,10 @@ export function createApp() {
     });
   });
 
-  // API v1 Modules
+  // API v1 Modules (brandContext binds per-app DB from ENV and checks active status)
   const v1 = express.Router();
   v1.use(healthRouter);
+  v1.use(brandContextMiddleware);
   v1.use("/auth", authRouter);
   v1.use("/account", accountRouter);
   v1.use("/wishlist", wishlistRouter);
@@ -117,6 +121,7 @@ export function createApp() {
   v1.use("/support", supportRouter);
   v1.use("/webhooks", webhooksRouter);
   v1.use("/admin", adminRouter);
+  v1.use("/platform", platformRouter);
   v1.use("/email", emailRouter);
   v1.use("/settings", settingsRouter);
   app.use("/api/v1", v1);

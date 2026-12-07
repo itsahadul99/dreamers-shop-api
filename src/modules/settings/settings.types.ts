@@ -8,6 +8,9 @@ export interface SupportedCurrency {
 
 export interface StoreSettingsDto {
   storeName: string;
+  brandActive: boolean;
+  brandInactiveMessage: string;
+  appName: string;
   currencyCode: string;
   currencySymbol: string;
   currencyLocale: string;

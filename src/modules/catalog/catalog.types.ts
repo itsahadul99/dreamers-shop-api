@@ -13,6 +13,8 @@ export interface CreateReviewInput {
   rating: number;
   quote: string;
   city: string;
+  name?: string;
+  website?: string;
 }
 
 export interface RawProductForSerialization {
@@ -28,6 +30,7 @@ export interface RawProductForSerialization {
   tint: string;
   tag: string | null;
   blurb: string;
+  specs?: unknown;
   variants: Array<{
     id: string;
     name: string;
@@ -63,6 +66,7 @@ export interface SerializedProductDto {
   tint: string;
   tag: string | null;
   blurb: string;
+  specs: Record<string, string> | null;
   variants: Array<{
     id: string;
     name: string;

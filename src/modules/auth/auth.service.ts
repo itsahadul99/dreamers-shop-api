@@ -6,6 +6,7 @@ import { env } from "../../config/env.js";
 import { prisma } from "../../config/prisma.js";
 import { AppError } from "../../utils/appError.js";
 import { centsToDollars } from "../../utils/money.js";
+import { isSuperAdminEmail } from "../../middleware/auth.js";
 import { emailService } from "../email/email.service.js";
 import type {
   AuthSessionMeta,
@@ -37,6 +38,7 @@ export function serializeUser(user: User): SerializedUserDto {
     handle: user.handle,
     phone: user.phone,
     role: user.role,
+    isSuperAdmin: user.role === "ADMIN" && isSuperAdminEmail(user.email),
     tier:
       user.tier === MemberTier.FOUNDING_DREAMER
         ? "Founding Dreamer"

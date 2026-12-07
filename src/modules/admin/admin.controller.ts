@@ -2,6 +2,16 @@ import type { Request, Response } from "express";
 import { adminService } from "./admin.service.js";
 
 export const adminController = {
+  async listReviews(_req: Request, res: Response): Promise<void> {
+    const reviews = await adminService.listReviews();
+    res.status(200).json({ success: true, data: { reviews } });
+  },
+
+  async deleteReview(req: Request, res: Response): Promise<void> {
+    const data = await adminService.deleteReview(req.params.id);
+    res.status(200).json({ success: true, data });
+  },
+
   async getOverview(_req: Request, res: Response): Promise<void> {
     const data = await adminService.getOverview();
     res.status(200).json({

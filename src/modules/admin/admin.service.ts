@@ -11,6 +11,7 @@ import { prisma } from "../../config/prisma.js";
 import { AppError } from "../../utils/appError.js";
 import { centsToDollars } from "../../utils/money.js";
 import { formatSizeOut } from "../auth/auth.service.js";
+import { normalizeSpecs } from "../catalog/catalog.service.js";
 import { serializeOrder } from "../checkout/checkout.service.js";
 import { emailService } from "../email/email.service.js";
 import { getOrCreateStoreSettings } from "../settings/settings.service.js";
@@ -99,6 +100,36 @@ function serializeOrderEvents(
 }
 
 export const adminService = {
+  async listReviews() {
+    const rows = await prisma.review.findMany({
+      orderBy: { createdAt: "desc" },
+      take: 200,
+      include: { product: { select: { name: true } } },
+    });
+    return rows.map((r) => ({
+      id: r.id,
+      productId: r.productId,
+      productName: r.product.name,
+      author: r.authorName,
+      city: r.city,
+      rating: r.rating,
+      quote: r.quote,
+      verifiedPurchase: r.verifiedPurchase,
+      isGuest: r.userId === null,
+      createdAt: r.createdAt.toISOString(),
+    }));
+  },
+
+  async deleteReview(id: string) {
+    const found = await prisma.review.findUnique({
+      where: { id },
+      select: { id: true },
+    });
+    if (!found) throw new AppError(404, "NOT_FOUND", "Review not found");
+    await prisma.review.delete({ where: { id } });
+    return { id };
+  },
+
   async getOverview() {
     const [
       ordersAgg,
@@ -442,6 +473,7 @@ export const adminService = {
         indexCode: p.indexCode,
         name: p.name,
         category: p.category,
+        categorySingular: p.categorySingular,
         priceCents: p.priceCents,
         price: centsToDollars(p.priceCents),
         gsm: p.gsm,
@@ -451,6 +483,7 @@ export const adminService = {
         tint: p.tint,
         tag: p.tag,
         blurb: p.blurb,
+        specs: normalizeSpecs(p.specs),
         status: p.status,
         isActive: p.isActive,
         showOnRack: p.showOnRack,
@@ -485,14 +518,18 @@ export const adminService = {
             indexCode,
             name: body.name,
             category: body.category,
-            categorySingular: CATEGORY_SINGULAR[body.category],
+            categorySingular:
+              body.categorySingular ?? CATEGORY_SINGULAR[body.category],
             priceCents: body.priceCents,
             gsm: body.gsm,
             editionTotal: body.editionTotal,
             editionClaimed: 0,
             tint: body.tint,
-            tag: body.tag ?? `${body.gsm} GSM · Limited Run`,
+            tag:
+              body.tag ??
+              (body.gsm > 0 ? `${body.gsm} GSM · Limited Run` : null),
             blurb: body.blurb,
+            specs: body.specs,
             status: body.status,
             isActive: body.status === ProductStatus.ACTIVE,
           },
@@ -570,7 +607,7 @@ export const adminService = {
     if (patch.status) {
       patch.isActive = patch.status === ProductStatus.ACTIVE;
     }
-    if (patch.category) {
+    if (patch.category && !patch.categorySingular) {
       patch.categorySingular = CATEGORY_SINGULAR[patch.category as Category];
     }
 

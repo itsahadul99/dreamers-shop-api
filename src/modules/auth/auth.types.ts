@@ -7,6 +7,7 @@ export interface SerializedUserDto {
   handle: string;
   phone: string;
   role: Role;
+  isSuperAdmin: boolean;
   tier: "Founding Dreamer" | "Lucid Member";
   memberNo: string;
   defaultSize: string;

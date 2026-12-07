@@ -37,6 +37,9 @@ adminRouter.post(
   asyncHandler(adminController.cancelOrder)
 );
 
+adminRouter.get("/reviews", asyncHandler(adminController.listReviews));
+adminRouter.delete("/reviews/:id", asyncHandler(adminController.deleteReview));
+
 adminRouter.get("/products", asyncHandler(adminController.listProducts));
 adminRouter.post(
   "/products",
