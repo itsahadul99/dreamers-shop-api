@@ -21,6 +21,8 @@ export interface StoreSettingsDto {
   standardShipping: number;
   expressShippingCents: number;
   expressShipping: number;
+  deliveryInsideDhakaBdt: number;
+  deliveryOutsideDhakaBdt: number;
   signupBonusCents: number;
   signupBonus: number;
   supportedCurrencies: readonly SupportedCurrency[];

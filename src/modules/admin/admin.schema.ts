@@ -169,6 +169,8 @@ export const updateSettingsBodySchema = z
     freeShippingThresholdCents: z.number().int().min(0).optional(),
     standardShippingCents: z.number().int().min(0).optional(),
     expressShippingCents: z.number().int().min(0).optional(),
+    deliveryInsideDhakaBdt: z.number().int().min(0).max(100000).optional(),
+    deliveryOutsideDhakaBdt: z.number().int().min(0).max(100000).optional(),
     signupBonusCents: z.number().int().min(0).optional(),
   })
   .strict()

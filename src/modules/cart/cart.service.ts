@@ -1,6 +1,5 @@
 import { randomBytes } from "node:crypto";
 import { Category } from "@prisma/client";
-import { env } from "../../config/env.js";
 import { prisma } from "../../config/prisma.js";
 import { AppError } from "../../utils/appError.js";
 import { applyPercentDiscount, centsToDollars } from "../../utils/money.js";
@@ -122,8 +121,6 @@ export function serializeCart(
       bundlePairs: 0,
       bundleDiscountCents: 0,
       bundleDiscount: 0,
-      freeShippingThresholdCents: env.FREE_SHIPPING_THRESHOLD_CENTS,
-      remainingForFreeShippingCents: env.FREE_SHIPPING_THRESHOLD_CENTS,
       items: [],
       warnings: [],
     };
@@ -192,10 +189,6 @@ export function serializeCart(
   const subtotalCents = items.reduce((sum, i) => sum + i.lineTotalCents, 0);
   const { pairsCount, bundleDiscountCents } =
     calculateFitStudioBundleDiscount(items);
-  const remainingForFreeShippingCents = Math.max(
-    0,
-    env.FREE_SHIPPING_THRESHOLD_CENTS - subtotalCents
-  );
 
   return {
     id: cart.id,
@@ -206,8 +199,6 @@ export function serializeCart(
     bundlePairs: pairsCount,
     bundleDiscountCents,
     bundleDiscount: centsToDollars(bundleDiscountCents),
-    freeShippingThresholdCents: env.FREE_SHIPPING_THRESHOLD_CENTS,
-    remainingForFreeShippingCents,
     items,
     warnings,
   };

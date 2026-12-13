@@ -53,8 +53,6 @@ export interface SerializedCartDto {
   bundlePairs: number;
   bundleDiscountCents: number;
   bundleDiscount: number;
-  freeShippingThresholdCents: number;
-  remainingForFreeShippingCents: number;
   items: CartItemDto[];
   warnings: CartWarningDto[];
 }
