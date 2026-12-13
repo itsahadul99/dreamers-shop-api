@@ -1,4 +1,5 @@
 import type {
+  DeliveryZone,
   OrderStatus,
   PaymentMethod,
   PaymentStatus,
@@ -16,6 +17,8 @@ export interface CheckoutItemInput {
 export interface CheckoutQuoteInput {
   items?: CheckoutItemInput[];
   shippingMethod: ShippingMethod;
+  /** Optional; derived from the shipping address when omitted. */
+  deliveryZone?: DeliveryZone;
   promoCode?: string;
   applyStoreCredit?: boolean;
   email?: string;
@@ -56,6 +59,7 @@ export interface SerializedOrderDto {
   paymentStatus: PaymentStatus;
   paymentSummary: string;
   shippingMethod: string;
+  deliveryZone: DeliveryZone | null;
   shippingAddress: string;
   recipientName: string;
   recipientEmail: string;

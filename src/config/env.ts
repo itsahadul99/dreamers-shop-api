@@ -42,6 +42,9 @@ const envSchema = z
     FREE_SHIPPING_THRESHOLD_CENTS: z.coerce.number().int().min(0).default(15000),
     STANDARD_SHIPPING_CENTS: z.coerce.number().int().min(0).default(1200),
     EXPRESS_SHIPPING_CENTS: z.coerce.number().int().min(0).default(2400),
+    /** Flat delivery charges in BDT (taka), not cents. */
+    DELIVERY_INSIDE_DHAKA_BDT: z.coerce.number().int().min(0).default(100),
+    DELIVERY_OUTSIDE_DHAKA_BDT: z.coerce.number().int().min(0).default(120),
 
     ADMIN_EMAIL: z.string().email().default("admin@dreamers.studio"),
     ADMIN_PASSWORD: z.string().min(8).default("ChangeMeAdmin!2026"),

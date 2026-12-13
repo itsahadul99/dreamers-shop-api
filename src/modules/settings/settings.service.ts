@@ -27,6 +27,8 @@ export async function getOrCreateStoreSettings() {
       freeShippingThresholdCents: env.FREE_SHIPPING_THRESHOLD_CENTS,
       standardShippingCents: env.STANDARD_SHIPPING_CENTS,
       expressShippingCents: env.EXPRESS_SHIPPING_CENTS,
+      deliveryInsideDhakaBdt: env.DELIVERY_INSIDE_DHAKA_BDT,
+      deliveryOutsideDhakaBdt: env.DELIVERY_OUTSIDE_DHAKA_BDT,
       signupBonusCents: 0,
     },
   });
@@ -51,6 +53,8 @@ export const settingsService = {
       standardShipping: centsToDollars(s.standardShippingCents),
       expressShippingCents: s.expressShippingCents,
       expressShipping: centsToDollars(s.expressShippingCents),
+      deliveryInsideDhakaBdt: s.deliveryInsideDhakaBdt,
+      deliveryOutsideDhakaBdt: s.deliveryOutsideDhakaBdt,
       signupBonusCents: s.signupBonusCents,
       signupBonus: centsToDollars(s.signupBonusCents),
       supportedCurrencies: SUPPORTED_CURRENCIES,

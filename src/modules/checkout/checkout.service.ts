@@ -1,13 +1,16 @@
 import { createHash, randomInt } from "node:crypto";
 import {
+  DeliveryZone,
   OrderStatus,
   PaymentMethod,
   PaymentStatus,
   ShippingMethod,
   Size,
 } from "@prisma/client";
-import { env } from "../../config/env.js";
+import { logger } from "../../config/logger.js";
 import { prisma } from "../../config/prisma.js";
+import { getOrCreateStoreSettings } from "../settings/settings.service.js";
+import { computeDeliveryCharge } from "./delivery.js";
 import { AppError } from "../../utils/appError.js";
 import { centsToDollars, formatEditionStamp } from "../../utils/money.js";
 import { formatSizeOut } from "../auth/auth.service.js";
@@ -27,14 +30,28 @@ function hashPayload(payload: unknown): string {
   return createHash("sha256").update(JSON.stringify(payload)).digest("hex");
 }
 
-function generateOrderNumber(): string {
-  const year = new Date().getFullYear();
-  const suffix = randomInt(1000, 9999);
-  return `DRM-${year}-${suffix}`;
+function orderPrefix(appName?: string): string {
+  const cleaned = (appName ?? "").replace(/[^a-z0-9]/gi, "").toUpperCase();
+  return cleaned ? cleaned.slice(0, 3) : "DRM";
 }
 
-function generateTrackingCode(orderNumSuffix: string): string {
-  return `DHL-${randomInt(1000, 9999)}-${orderNumSuffix}-DRM`;
+/** Unique per-brand order number; checks the DB so a collision never aborts checkout. */
+async function generateUniqueOrderNumber(appName?: string): Promise<string> {
+  const year = new Date().getFullYear();
+  const prefix = orderPrefix(appName);
+  for (let attempt = 0; attempt < 8; attempt++) {
+    const candidate = `${prefix}-${year}-${randomInt(100000, 999999)}`;
+    const taken = await prisma.order.findUnique({
+      where: { orderNumber: candidate },
+      select: { id: true },
+    });
+    if (!taken) return candidate;
+  }
+  throw new AppError(503, "SERVICE_UNAVAILABLE", "Could not allocate an order number, please retry");
+}
+
+function generateTrackingCode(orderNumSuffix: string, prefix: string): string {
+  return `TRK-${randomInt(1000, 9999)}-${orderNumSuffix}-${prefix}`;
 }
 
 export function serializeOrder(order: {
@@ -45,6 +62,7 @@ export function serializeOrder(order: {
   paymentStatus: PaymentStatus;
   paymentSummary: string;
   shippingMethod: ShippingMethod;
+  deliveryZone: DeliveryZone | null;
   shippingAddress: string;
   recipientName: string;
   recipientEmail: string;
@@ -95,11 +113,14 @@ export function serializeOrder(order: {
     paymentStatus: order.paymentStatus,
     paymentSummary: order.paymentSummary,
     shippingMethod:
-      order.shippingMethod === ShippingMethod.EXPRESS
+      order.deliveryZone === DeliveryZone.INSIDE_DHAKA
+        ? "Inside Dhaka Delivery"
+        : order.deliveryZone === DeliveryZone.OUTSIDE_DHAKA
+        ? "Outside Dhaka Delivery"
+        : order.shippingMethod === ShippingMethod.EXPRESS
         ? "Express Air Priority (2–3 Days)"
-        : order.shippingCostCents === 0
-        ? "Standard Tracked (Free)"
-        : "Standard Tracked (4–6 Days)",
+        : "Standard Tracked",
+    deliveryZone: order.deliveryZone,
     shippingAddress: order.shippingAddress,
     recipientName: order.recipientName,
     recipientEmail: order.recipientEmail,
@@ -267,13 +288,12 @@ export const checkoutService = {
       );
     }
 
-    const shippingCostCents = promoFreeShip
-      ? 0
-      : input.shippingMethod === ShippingMethod.EXPRESS
-      ? env.EXPRESS_SHIPPING_CENTS
-      : subtotalCents >= env.FREE_SHIPPING_THRESHOLD_CENTS
-      ? 0
-      : env.STANDARD_SHIPPING_CENTS;
+    const delivery = computeDeliveryCharge(
+      input.deliveryZone,
+      undefined,
+      await getOrCreateStoreSettings()
+    );
+    const shippingCostCents = promoFreeShip ? 0 : delivery.cents;
 
     const totalCents = Math.max(
       0,
@@ -292,6 +312,7 @@ export const checkoutService = {
       promoApplied,
       promoDiscountCents,
       creditAppliedCents,
+      deliveryZone: delivery.zone,
       shippingCostCents,
       shippingCost: centsToDollars(shippingCostCents),
       totalCents,
@@ -309,8 +330,18 @@ export const checkoutService = {
   async placeOrder(
     identity: { userId?: string; guestToken?: string },
     input: PlaceOrderInput,
-    idempotencyKey?: string
+    idempotencyKey?: string,
+    appName?: string
   ) {
+    // Only Cash on Delivery is live. Reject others instead of faking a "paid" order.
+    if (input.paymentMethod !== PaymentMethod.COD) {
+      throw new AppError(
+        400,
+        "BAD_REQUEST",
+        "Only Cash on Delivery is available right now"
+      );
+    }
+
     const scope = `checkout:${identity.userId ?? identity.guestToken ?? "anon"}`;
     const reqHash = hashPayload(input);
 
@@ -335,6 +366,12 @@ export const checkoutService = {
     }
 
     const { items, cartId } = await resolveLineItems(identity, input.items);
+    const deliverySettings = await getOrCreateStoreSettings();
+    const orderNumber = await generateUniqueOrderNumber(appName);
+    const trackingCode = generateTrackingCode(
+      orderNumber.slice(-4),
+      orderPrefix(appName)
+    );
 
     const createdOrder = await prisma.$transaction(async (tx) => {
       const subtotalCents = items.reduce(
@@ -479,13 +516,12 @@ export const checkoutService = {
         });
       }
 
-      const shippingCostCents = promoFreeShip
-        ? 0
-        : input.shippingMethod === ShippingMethod.EXPRESS
-        ? env.EXPRESS_SHIPPING_CENTS
-        : subtotalCents >= env.FREE_SHIPPING_THRESHOLD_CENTS
-        ? 0
-        : env.STANDARD_SHIPPING_CENTS;
+      const delivery = computeDeliveryCharge(
+        input.deliveryZone,
+        input.shippingAddress,
+        deliverySettings
+      );
+      const shippingCostCents = promoFreeShip ? 0 : delivery.cents;
 
       const totalCents = Math.max(
         0,
@@ -495,9 +531,6 @@ export const checkoutService = {
           creditAppliedCents +
           shippingCostCents
       );
-
-      const orderNumber = generateOrderNumber();
-      const trackingCode = generateTrackingCode(orderNumber.slice(-4));
 
       const paymentSummary =
         input.paymentMethod === PaymentMethod.CARD
@@ -517,6 +550,7 @@ export const checkoutService = {
           recipientPhone: input.recipientPhone ?? "",
           shippingAddress: input.shippingAddress,
           shippingMethod: input.shippingMethod,
+          deliveryZone: delivery.zone,
           paymentMethod: input.paymentMethod,
           paymentStatus: isCod ? PaymentStatus.PENDING : PaymentStatus.PAID,
           paymentSummary,
@@ -579,21 +613,26 @@ export const checkoutService = {
       return serialized;
     }, { maxWait: 10_000, timeout: 20_000 });
 
-    await emailService.sendOrderConfirmationEmail({
-      orderNumber: createdOrder.id,
-      recipientName: createdOrder.recipientName,
-      recipientEmail: createdOrder.recipientEmail,
-      totalDisplay: String(createdOrder.total),
-      trackingCode: createdOrder.trackingCode,
-      shippingAddress: createdOrder.shippingAddress,
-      items: createdOrder.items.map((item) => ({
-        name: item.name,
-        colour: item.colour,
-        size: item.size,
-        qty: item.qty,
-        editionStamp: item.editionStamp,
-      })),
-    });
+    // The order is already committed: an email failure must not fail checkout.
+    try {
+      await emailService.sendOrderConfirmationEmail({
+        orderNumber: createdOrder.id,
+        recipientName: createdOrder.recipientName,
+        recipientEmail: createdOrder.recipientEmail,
+        totalDisplay: String(createdOrder.total),
+        trackingCode: createdOrder.trackingCode,
+        shippingAddress: createdOrder.shippingAddress,
+        items: createdOrder.items.map((item) => ({
+          name: item.name,
+          colour: item.colour,
+          size: item.size,
+          qty: item.qty,
+          editionStamp: item.editionStamp,
+        })),
+      });
+    } catch (err) {
+      logger.error({ err, orderNumber: createdOrder.id }, "Order confirmation email failed");
+    }
 
     return {
       order: createdOrder,

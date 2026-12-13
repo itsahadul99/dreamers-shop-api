@@ -66,6 +66,11 @@ enum ShippingMethod {
   EXPRESS
 }
 
+enum DeliveryZone {
+  INSIDE_DHAKA
+  OUTSIDE_DHAKA
+}
+
 enum TicketStatus {
   OPEN
   IN_PROGRESS
@@ -330,6 +335,7 @@ model Order {
   recipientPhone       String         @default("")
   shippingAddress      String
   shippingMethod       ShippingMethod @default(STANDARD)
+  deliveryZone         DeliveryZone?
   paymentMethod        PaymentMethod  @default(CARD)
   paymentStatus        PaymentStatus  @default(PENDING)
   paymentProviderId    String?        @unique
@@ -453,6 +459,8 @@ model StoreSettings {
   freeShippingThresholdCents Int      @default(15000)
   standardShippingCents      Int      @default(1200)
   expressShippingCents       Int      @default(2400)
+  deliveryInsideDhakaBdt     Int      @default(100)   // flat charge in BDT (taka)
+  deliveryOutsideDhakaBdt    Int      @default(120)
   signupBonusCents           Int      @default(0)     // 0 by default; admin-configurable
   updatedAt                  DateTime @updatedAt
 }

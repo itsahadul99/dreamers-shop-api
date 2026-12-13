@@ -113,5 +113,7 @@ export interface UpdateSettingsInput {
   freeShippingThresholdCents?: number;
   standardShippingCents?: number;
   expressShippingCents?: number;
+  deliveryInsideDhakaBdt?: number;
+  deliveryOutsideDhakaBdt?: number;
   signupBonusCents?: number;
 }

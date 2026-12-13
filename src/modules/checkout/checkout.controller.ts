@@ -28,7 +28,8 @@ export const checkoutController = {
     const result = await checkoutService.placeOrder(
       { userId: req.user?.id, guestToken: getGuestToken(req) },
       req.body,
-      idempotencyKey
+      idempotencyKey,
+      req.brand?.appName
     );
 
     res.status(result.idempotentReplay ? 200 : 201).json({

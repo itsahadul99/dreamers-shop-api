@@ -1,4 +1,4 @@
-import { PaymentMethod, ShippingMethod } from "@prisma/client";
+import { DeliveryZone, PaymentMethod, ShippingMethod } from "@prisma/client";
 import { z } from "zod";
 import { sizeInputSchema } from "../auth/auth.schema.js";
 
@@ -19,6 +19,14 @@ const shippingMethodSchema = z
       : ShippingMethod.STANDARD
   );
 
+const deliveryZoneSchema = z
+  .enum(["inside-dhaka", "outside-dhaka", "INSIDE_DHAKA", "OUTSIDE_DHAKA"])
+  .transform((v) =>
+    v.toUpperCase().replace("-", "_") === "INSIDE_DHAKA"
+      ? DeliveryZone.INSIDE_DHAKA
+      : DeliveryZone.OUTSIDE_DHAKA
+  );
+
 const paymentMethodSchema = z
   .enum(["card", "wallet", "cod", "CARD", "WALLET", "COD"])
   .transform((v) => {
@@ -32,6 +40,7 @@ export const quoteBodySchema = z
   .object({
     items: z.array(checkoutItemSchema).min(1).optional(),
     shippingMethod: shippingMethodSchema.default("STANDARD" as never),
+    deliveryZone: deliveryZoneSchema.optional(),
     promoCode: z.string().trim().max(40).optional(),
     applyStoreCredit: z.boolean().optional().default(false),
     email: z.string().trim().email().optional(),
@@ -46,7 +55,8 @@ export const placeOrderBodySchema = z
     recipientPhone: z.string().trim().max(30).optional().default(""),
     shippingAddress: z.string().trim().min(6).max(320),
     shippingMethod: shippingMethodSchema.default("STANDARD" as never),
-    paymentMethod: paymentMethodSchema.default("CARD" as never),
+    deliveryZone: deliveryZoneSchema.optional(),
+    paymentMethod: paymentMethodSchema.default("COD" as never),
     cardLast4: z
       .string()
       .regex(/^\d{4}$/)
